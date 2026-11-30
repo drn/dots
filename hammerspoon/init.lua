@@ -73,6 +73,12 @@ for modifiers,apps in pairs(bindings) do
   end
 end
 
+-- Siri
+
+hs.hotkey.bind({ 'cmd', 'shift' }, 'z', function()
+  hs.execute('open -a Siri')
+end)
+
 -- Music
 
 hs.hotkey.bind({ 'cmd', 'alt', 'shift' }, 'a', function() music.display() end)
