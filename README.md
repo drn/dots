@@ -67,6 +67,8 @@ dots docker stop-all     # Stop all Docker containers
 | `osx` | macOS system preferences and defaults |
 | `pi` | pi.dev coding agent CLI + config (installs `pi` via `curl pi.dev/install.sh`, symlinks `pi/agent/models.json` → `~/.pi/agent/models.json`, and seeds `defaultProvider`/`defaultModel` for Ollama qwen3:32b in `~/.pi/agent/settings.json`; `auth.json` and `sessions/` stay local) |
 
+In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot.
+
 ## Agent Skills
 
 Dots includes 70 reusable slash-command skills for AI coding agents, following the [Agent Skills](https://agentskills.io) open standard. Each skill lives in `agents/skills/<name>/SKILL.md` and is available as `/<name>` in Claude Code after running `dots install agents`.

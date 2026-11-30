@@ -55,6 +55,7 @@ local bindings = {
     Things3               = "'",
     [ 'Google Calendar' ] = '/',
     [ 'Google Meet' ]     = '.',
+    [ 'Grok Bot' ]        = 'return',
   },
   [{ 'cmd', 'shift'}] = {
     [ 'Superhuman' ] = '/'
