@@ -33,7 +33,7 @@ func Components() []Component {
 		{"hammerspoon", "Installs hammerspoon configuration", "hs", Hammerspoon},
 		{"tools", "Installs dev tools (Devbox, Claude Code, Codex)", "", Tools},
 		{"osx", "Installs OSX configuration", "", Osx},
-		{"agents", "Installs agent skills (Claude Code + Codex)", "", Agents},
+		{"agents", "Installs agent configuration (Claude Code, Codex, Pi)", "", Agents},
 		{"pi", "Installs pi.dev coding agent and configuration", "", Pi},
 	}
 }
