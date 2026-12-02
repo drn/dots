@@ -53,7 +53,7 @@ dots docker stop-all     # Stop all Docker containers
 
 | Component | What it installs |
 |-----------|------------------|
-| `agents` | Agent skills, custom agents, hooks, and status lines (symlinks `agents/skills/` → `~/.claude/skills/` + `~/.agents/skills/`, `agents/custom/` → `~/.claude/agents/`, registers Claude hooks and status line in `~/.claude/settings.json`, and configures Codex's native status line with model, context remaining, 5-hour usage, and weekly usage in `$CODEX_HOME/config.toml` or `~/.codex/config.toml`; one SessionStart hook prepends dev-tool bin dirs — `go/bin`, `~/.local/bin`, cargo, asdf shims — onto the Bash tool's `PATH` so binaries like `tts` resolve by bare name) |
+| `agents` | Agent skills, custom agents, hooks, status lines, and [repo-managed Pi extensions](#pi-extensions) (symlinks `agents/skills/` → `~/.claude/skills/` + `~/.agents/skills/`, `agents/custom/` → `~/.claude/agents/`, registers Claude hooks and status line in `~/.claude/settings.json`, and configures Codex's native status line with model, context remaining, 5-hour usage, and weekly usage in `$CODEX_HOME/config.toml` or `~/.codex/config.toml`; one SessionStart hook prepends dev-tool bin dirs — `go/bin`, `~/.local/bin`, cargo, asdf shims — onto the Bash tool's `PATH` so binaries like `tts` resolve by bare name) |
 | `bin` | Custom shell scripts and Go utilities to `~/bin` |
 | `git` | `.gitconfig`, `.gitignore_global`, git extensions |
 | `home` | Dotfiles symlinked to `~/` (`.zshrc`, `.vimrc`, `.tmux.conf`, `.gitconfig`, etc.) |
@@ -142,6 +142,14 @@ Dots also ships 3 reusable custom agent definitions in `agents/custom/`. These a
 
 Run `dots install agents` to symlink them to `~/.claude/agents/`.
 
+### Pi extensions
+
+`dots install agents` links explicitly listed extensions from `pi/agent/extensions/` into `~/.pi/agent/extensions/` (or `$PI_CODING_AGENT_DIR/extensions/`). It does not run `pi install`, download extension code, or replace existing extensions. Restart Pi or use `/reload` to load the links.
+
+The `workflow` tool runs read-only research in parallel and passes results to later phases. In interactive Pi, try: **“Use a workflow to map the CLI and configuration in parallel, then summarize how they fit together.”** Pi asks for approval before starting. Workflows use task prompts, not executable scripts; they allow up to eight tasks and three concurrent subagents.
+
+This avoids fetching third-party extension code at install time, but the links still load code from your current dots checkout. Review updates before loading them. Subagents have no shell or write tools, but this is not an OS sandbox: they can read local files and send content to the selected model provider.
+
 ## Project Structure
 
 ```
@@ -193,7 +201,7 @@ Run `dots install agents` to symlink them to `~/.claude/agents/`.
 ├── git/                       # Git extensions and hooks
 ├── hammerspoon/               # Lua automation scripts (with tests)
 ├── fonts/                     # Developer fonts
-├── pi/                        # pi.dev coding agent config (models.json only)
+├── pi/                        # Pi models and repo-managed extensions
 │
 ├── agents/                    # Agent configuration
 │   ├── skills/                # 70 reusable skills (SKILL.md per skill)

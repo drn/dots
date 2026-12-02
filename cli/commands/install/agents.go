@@ -10,7 +10,7 @@ import (
 	"github.com/drn/dots/pkg/path"
 )
 
-// Agents - Installs agent skills and custom agents for Claude Code and Codex
+// Agents installs shared agent configuration and Pi extensions.
 func Agents() {
 	log.Action("Install Agents")
 
@@ -56,6 +56,8 @@ func Agents() {
 
 	// Manage local session transcript retention
 	registerCleanupPeriod()
+
+	installPiExtensions()
 }
 
 // mutateSettings reads ~/.claude/settings.json, applies a mutation function,
