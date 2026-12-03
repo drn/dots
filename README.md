@@ -153,11 +153,11 @@ Use `/workflows` in interactive Pi to browse the current session’s runs, phase
 
 Script workflows require the npm distribution of Pi 1.8 or newer. Runs currently occupy the calling tool until completion, including in headless mode: Pi’s current SDK does not provide a permission-checked executor whose lifetime extends beyond the launch tool call. True background execution is pending that integration. Saving and resuming runs across sessions and large-run tuning are deferred.
 
-The `subagent` tool runs one to three independent, read-only reviewers. Try: **“Use three subagents to review this diff independently for correctness, regressions, and test gaps.”** Each reviewer can use an exact configured `provider/model-id` or inherit the active model. Choose a concrete model; virtual models that can route to another provider are not accepted. Pi asks for terminal approval before dispatch; reviewers use the same Pi provider configuration, not a separate CLI login. They receive their own prompt and any shared diff or briefing, not your conversation or other reviewers’ results.
+The `subagent` tool runs one to three independent, read-only reviewers. Try: **“Use three subagents to review this diff independently for correctness, regressions, and test gaps.”** Each reviewer can use an exact configured `provider/model-id` or inherit the active model. Choose a concrete model; virtual models that can route to another provider are not accepted. Reviewers use the same Pi provider configuration, not a separate CLI login. They receive their own prompt and any shared diff or briefing, not your conversation or other reviewers’ results.
 
-Reviewers get only `read`, `grep`, `find`, and `ls`. This is not a filesystem sandbox: they can read local files and send content to the approved providers. Each batch has two minutes after approval, and completed results survive sibling failures or cancellation. Tool name `subagent` overlaps with Pi’s optional example extension; enable only one of them.
+Reviewers get only `read`, `grep`, `find`, and `ls`. Each batch has two minutes from dispatch, and completed results survive sibling failures or cancellation. Tool name `subagent` overlaps with Pi’s optional example extension; enable only one of them.
 
-The installer does not fetch third-party extension code, but the links load code from your current dots checkout. Review updates before loading them. Neither extension isolates the agent from the filesystem at the OS level; agents can send local content to the selected model provider.
+The installer does not fetch third-party extension code, but the links load code from your current dots checkout. Review updates before loading them. Both tools run without a separate approval prompt, including in non-interactive Pi sessions. Neither extension isolates the agent from the filesystem at the OS level; agents can send local content to the selected model provider.
 
 ### Text-to-speech
 

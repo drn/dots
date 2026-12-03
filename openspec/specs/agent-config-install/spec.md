@@ -226,17 +226,17 @@ The `agents` installer SHALL install explicitly listed, checked-in Pi extensions
 
 ### Requirement: Native Pi Subagents
 
-The agents installer SHALL link the repo-managed native subagent extension using the existing Pi extension allowlist. The extension SHALL register a `subagent` tool for one to three independent read-only tasks, with optional shared reference data and optional exact `provider/model-id` selection per task. It SHALL use the calling Pi model registry, honor the calling session's model scope, and use the active model for tasks without an explicit selection.
+The agents installer SHALL link the repo-managed native subagent extension using the existing Pi extension allowlist. The extension SHALL register a `subagent` tool for one to three independent read-only tasks, with optional shared reference data and optional exact `provider/model-id` selection per task. It SHALL dispatch valid tasks without interactive approval or a terminal UI. It SHALL use the calling Pi model registry, honor the calling session's model scope, and use the active model for tasks without an explicit selection.
 
 #### Scenario: Independent parallel review
-- **WHEN** the user approves three reviewer tasks with the same reference diff
-- **THEN** the tasks run concurrently in separate in-memory Pi agent contexts with that reference
+- **WHEN** the tool is called with three valid reviewer tasks and the same reference diff, including in a non-interactive session
+- **THEN** the tasks run concurrently without a confirmation prompt in separate in-memory Pi agent contexts with that reference
 - **AND** each child sees neither the parent's transcript nor sibling results
 - **AND** each child exposes only `read`, `grep`, `find`, and `ls`, with no shell, mutation, MCP, extension loading, or recursive dispatch
 - **AND** the parent receives separate bounded results in input order without a separate CLI login, task, or worktree
 
-#### Scenario: Dispatch requires valid inputs and approval
-- **WHEN** a request is invalid, specifies an unavailable, virtual, or out-of-scope model, is unapproved, or lacks interactive terminal confirmation
+#### Scenario: Dispatch requires valid inputs and models
+- **WHEN** a request is invalid or specifies an unavailable, virtual, or out-of-scope model
 - **THEN** no child runs and no different provider or model is substituted
 
 #### Scenario: Failure, deadline, and cancellation

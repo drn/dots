@@ -80,7 +80,7 @@ await agent('must not run');`;
 	};
 }
 
-async function createParent(t, dir, server, writes) {
+async function createParent(t, dir, server, writes, bindings = { mode: "print" }) {
 	const pi = await import(pathToFileURL(process.env.PI_SDK_ENTRY).href);
 	const settingsManager = pi.SettingsManager.inMemory({ retry: { enabled: false } });
 	const modelRuntime = await pi.ModelRuntime.create({ modelsPath: join(dir, "models.json"), authPath: join(dir, "auth.json") });
@@ -109,7 +109,7 @@ async function createParent(t, dir, server, writes) {
 		resourceLoader: loader, sessionManager: pi.SessionManager.inMemory(dir),
 	});
 	t.after(() => session.dispose());
-	await session.bindExtensions({});
+	await session.bindExtensions(bindings);
 	return session;
 }
 
@@ -160,8 +160,11 @@ test("real Pi SDK runs a tiered script, validates discovery, and routes writes t
 	assert.equal(await readFile(join(dir, "allowed.txt"), "utf8"), "changed");
 	await assert.rejects(readFile(join(dir, "blocked.txt")), { code: "ENOENT" });
 
-	await session.prompt("Workflow: verify isolation");
-	const isolation = toolResult(session, "workflow-isolation");
+	const confirm = t.mock.fn(() => assert.fail("Workflow must not ask for approval"));
+	const tui = await createParent(t, dir, server, writes, { mode: "tui", uiContext: { confirm, setStatus() {} } });
+	await tui.prompt("Workflow: verify isolation");
+	assert.equal(confirm.mock.callCount(), 0);
+	const isolation = toolResult(tui, "workflow-isolation");
 	assert.equal(isolation.isError, false);
 	const isolated = JSON.parse(isolation.content[0].text);
 	assert.match(isolated.outcome, /fixture\/missing.*out of scope/);

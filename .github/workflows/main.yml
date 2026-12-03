@@ -6,17 +6,18 @@ on:
       - master
   pull_request:
 
-permissions:
-  contents: read
-
 concurrency:
   group: ${{ github.actor }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions: {}
 
 jobs:
   pi-tests:
     name: Pi Extension Tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -24,16 +25,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '24'
-      - run: node --test pi/agent/tests/*.test.mjs
-      - name: Test Pi SDK integration
+      - name: Install Pi SDK fixture dependency
+        run: npm install --prefix "$RUNNER_TEMP/pi-sdk" --ignore-scripts --no-audit --no-fund @earendil-works/pi-coding-agent@1.8.0
+      - name: Test Pi extensions
         run: |
-          npm install --prefix "$RUNNER_TEMP/pi-sdk" --ignore-scripts --no-audit --no-fund @earendil-works/pi-coding-agent@1.8.0
           PI_SDK_ENTRY="$RUNNER_TEMP/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/index.js" \
-            node --test pi/agent/tests/*.integration.mjs
+            node --test pi/agent/tests/*.mjs
 
   ci:
     name: CI
     runs-on: macos-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
