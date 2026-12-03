@@ -75,7 +75,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "workflow",
 		label: "Workflow",
-		description: "Run an interactively approved, read-only repository research workflow. Tasks in a phase run concurrently; later phases receive earlier results. Supply task prompts, not code.",
+		description: "Run a read-only repository research workflow without a separate confirmation. Tasks in a phase run concurrently; later phases receive earlier results. Supply task prompts, not code.",
 		executionMode: "sequential",
 		parameters: Type.Object({
 			phases: Type.Array(Type.Object({
@@ -84,18 +84,10 @@ export default function (pi: ExtensionAPI) {
 			}, { additionalProperties: false }), { minItems: 1, maxItems: limits.phases }),
 		}, { additionalProperties: false }),
 		async execute(_id, { phases }, signal, onUpdate, ctx) {
-			const count = validatePhases(phases);
-			if (ctx.mode !== "tui" || !ctx.hasUI) return result("Workflow requires approval in the interactive Pi terminal.");
+			validatePhases(phases);
 			const model = ctx.model;
 			if (!model) return result("Select a model before running a workflow.");
 			signal?.throwIfAborted();
-			const outline = phases.map(({ title, tasks }) => `${JSON.stringify(title)} (${tasks.length})`).join(", ");
-			const approved = await ctx.ui.confirm(
-				"Run read-only workflow?",
-				`${count} tasks: ${outline}. Subagents can read local files and send content to ${model.provider}.`,
-				{ signal },
-			);
-			if (!approved) return result("Workflow not approved; no tasks started.");
 			const timeout = AbortSignal.timeout(workflowTimeoutMs);
 			const runSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
 			try {
