@@ -389,6 +389,11 @@ func playWithLock(audioPath string) error {
 	}
 	defer syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
 
+	// Capture may have started during synthesis or while waiting for playback.
+	if micActive() {
+		return nil
+	}
+
 	cmd := exec.Command(playCmd, audioPath)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr

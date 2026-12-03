@@ -154,6 +154,14 @@ Reviewers get only `read`, `grep`, `find`, and `ls`. This is not a filesystem sa
 
 This avoids fetching third-party extension code at install time, but the links still load code from your current dots checkout. Review updates before loading them. Subagents have no shell or write tools, but this is not an OS sandbox: they can read local files and send content to the selected model provider.
 
+### Text-to-speech
+
+`tts` uses Kokoro locally or OpenAI with `--remote`. It skips speech when
+CoreAudio reports active input from any device, including USB or Bluetooth
+mics selected inside a call app. It checks again before starting playback.
+If macOS cannot report app-level input activity, `tts` falls back to checking
+the system default input only.
+
 ## Project Structure
 
 ```
@@ -196,7 +204,7 @@ This avoids fetching third-party extension code at install time, but the links s
 │   ├── home-scp/              # SCP helper
 │   ├── slack/                  # Slack read-only client
 │   ├── gmail/                  # Gmail read-only client
-│   └── tts/                    # Text-to-speech via OpenAI API
+│   └── tts/                    # Text-to-speech via Kokoro or OpenAI
 │
 ├── bin/                       # 35 shell scripts installed to ~/bin
 ├── home/                      # Dotfiles symlinked to ~/
