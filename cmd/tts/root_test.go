@@ -254,12 +254,17 @@ func TestSpeakRemote_Success(t *testing.T) {
 	defer func() { apiURL = origURL }()
 
 	origPlay := playCmd
-	playCmd = "true"
+	playCmd = filepath.Join(t.TempDir(), "player")
 	defer func() { playCmd = origPlay }()
+	if err := os.WriteFile(playCmd, []byte("#!/bin/sh\nprintf played > \"$0.ran\"\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
 
-	err := speakRemote("test speech", "alloy", 1.4, "tts-1")
-	if err != nil {
-		t.Errorf("speakRemote returned error: %v", err)
+	if err := speakRemote("test speech", "alloy", 1.4, "tts-1"); err != nil {
+		t.Fatalf("speakRemote returned error: %v", err)
+	}
+	if got, err := os.ReadFile(playCmd + ".ran"); err != nil || string(got) != "played" {
+		t.Fatalf("expected playback when no input was active; marker = %q, err = %v", got, err)
 	}
 }
 
