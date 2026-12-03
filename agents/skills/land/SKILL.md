@@ -166,7 +166,7 @@ Print:
 
 ## Phase 5: Merge
 
-Invoke the `/merge` skill to land the branch into the default branch. If `squash` was supplied, instruct `/merge` to pass `--method squash` to its script on the initial attempt and every retry. This is an explicit method choice: do not ask whether to preserve commits, squash the local branch first, or fall back to another method. If the squash merge cannot proceed, report the blocker. Without `squash`, leave the merge-method selection unchanged.
+Invoke the `/merge` skill to land the branch into the default branch. If `squash` was supplied, instruct `/merge` to pass `--method squash` to its script on the initial attempt and every retry. This is an explicit method choice: do not ask whether to preserve commits, squash the local branch first, or fall back to another method. If the squash merge cannot proceed, report the blocker; if the error is unclear, check whether the repository allows squash merges. If auto-merge was only queued, report the PR as pending and do not switch worktrees until GitHub confirms the merge. Without `squash`, leave the merge-method selection unchanged.
 
 Handle merge script exit codes as documented in the `/merge` skill (conflicts, nothing to merge, review blocked, checks failing, unreadable, or pending — the gate covers every PR check even when the repo has no required checks — and errors).
 

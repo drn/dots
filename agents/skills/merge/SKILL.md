@@ -115,6 +115,8 @@ On a repo where you hold admin, `/merge` lands the PR through the review gate it
 
 #### Handle the exit code
 
+If you direct the user to retry, include any explicitly requested method in the retry instruction (for example, `/land squash` or `/merge --method squash`). Do not suggest a bare retry that would re-enter the default heuristic.
+
 - **Exit 0** — Show the output block verbatim as your final response. Do not add commentary.
 - **Exit 2 (rebase conflict)** — Resolve conflicts:
   1. Read the conflicting files from stderr
