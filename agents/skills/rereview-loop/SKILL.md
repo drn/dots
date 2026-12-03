@@ -67,7 +67,7 @@ stashed = false                (set true if Phase 0 stashes unrelated work)
 
 1. **Detached HEAD guard.** Run `git symbolic-ref --short HEAD` (or `git branch --show-current`). If empty, exit immediately: "Cannot run /rereview-loop in detached HEAD state -- check out a named branch first." Do not proceed.
 
-2. **No-changes guard.** If there are no commits ahead of the base branch and no uncommitted changes, tell the user "Nothing to re-review -- branch has no changes vs base." and stop.
+2. **No-changes guard.** When using the default scope, stop if there are no commits ahead of the base branch and no uncommitted changes. For an explicit branch or range, let rereview resolve the comparison and determine whether it contains changes.
 
 3. **Stash unrelated work.** If `git status --short` shows uncommitted changes that are NOT part of the work being reviewed (i.e., the user has unrelated dirty files), run `git stash push -u -m "rereview-loop pre-loop"` and set `stashed = true`. Tell the user you stashed. The stash MUST be popped on every exit path -- see Phase 4 and the failure-handling table.
 

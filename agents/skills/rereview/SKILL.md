@@ -40,28 +40,22 @@ You do NOT review code yourself. You coordinate and synthesize.
 
 ## Phase 0: Gather Everything
 
-1. **Determine review scope:**
-
-```
-IF $ARGUMENTS contains a branch name or commit range:
-  Use that as the review scope
-ELSE:
-  Review current branch changes vs the default branch (main/master)
-```
+1. **Resolve the Git comparison once.** For an explicit range, resolve its endpoints to commits and preserve its two-dot or three-dot operator. For an explicit branch, use that branch as the left endpoint and HEAD as the right endpoint of a three-dot comparison. With no scope argument, compare the default branch to HEAD using three dots. Report a scope error if a ref cannot be resolved.
 
 2. **Collect the full diff and all changed files:**
 
 ```bash
-git diff {base}...HEAD                    # full diff
-git diff {base}...HEAD --name-only        # changed file list
-git log --oneline {base}...HEAD           # all commits on this branch
+git diff {comparison} --                  # full diff
+git diff --name-only {comparison} --      # changed file list
 ```
+
+List commits between the same endpoints. For a three-dot comparison, list only commits on the right side since the merge base.
 
 3. **Read every changed file in its entirety.** Not just the diff -- the full file. Reviewers need surrounding context to catch regressions.
 
 4. **For each changed file, also identify and read its callers/dependents.** Use the available search tools to find files that import, require, or reference the changed files. Read those too. The reviewers need to understand what might break.
 
-If there are no changes to review, report panel status NO CHANGES and stop.
+Report panel status NO CHANGES only when the diff command succeeds and produces no changes. Report the error and stop if the command fails.
 
 ---
 
@@ -93,7 +87,7 @@ Record lint result: CLEAN, WARNINGS, or ERRORS.
 
 ## Phase 2: Launch Independent Reviewers
 
-1. **Choose native dispatch.** Inspect the tools available and permitted in the active harness. Use only native sub-agent or workflow tools that give each reviewer a fresh context. Dispatch Alpha, Bravo, and Charlie together when parallel execution is supported. Keep reviewer results out of every other reviewer's context, including when dispatching serially or retrying. If no permitted tool can provide independent contexts, report panel status UNAVAILABLE, zero reviewers, and the reason. Stop without a verdict.
+1. **Choose native dispatch.** Inspect the tools available and permitted in the active harness. Use only native sub-agent or workflow tools that give each reviewer a fresh context without inherited conversation. Dispatch Alpha, Bravo, and Charlie together when parallel execution is supported. Keep reviewer results out of every other reviewer's context, including when dispatching serially or retrying. If no permitted tool can provide independent contexts, report panel status UNAVAILABLE, zero reviewers, and the reason. Stop without a verdict.
 
 2. **Choose reviewer models.** When the native tool permits explicit model selection, honor user-specified models and applicable project model preferences using the project's resolver if required. Choose suitable models from those supported by the tool. Reviewers may share a model because independence comes from separate contexts. If the requested or configured model is unavailable, state the limitation and use a supported model or the tool default as permitted. Omit the model override when the tool cannot accept one.
 
@@ -114,7 +108,7 @@ For large diffs, list in the briefing which changed paths are generated code, lo
 If the diff exceeds 30KB and reviewers can read a shared scratch directory, save the diff there and reference its path in the briefing:
 
 ```bash
-git diff {base}...HEAD > "{scratch dir}/review-diff.txt"
+git diff {comparison} -- > "{scratch dir}/review-diff.txt"
 ```
 
 Then replace the `FULL DIFF` section in the briefing with the following. Keep this file outside the worktree too:
@@ -301,7 +295,7 @@ Structure your report EXACTLY as follows:
 Do NOT rush. Analyze every changed line. If you are uncertain about something, flag it -- false positives are acceptable, false negatives are not.
 ```
 
-Wait for reviewer results before synthesis. Count a report only if it covers the assigned scope and contains findings or explicit empty sections, counts, a risk rating, and a verdict. Retry each missing or invalid report once if dispatch is still permitted, using a fresh context with the same briefing. Keep completed reports and avoid retrying a dispatch the user declined.
+Wait for reviewer results before synthesis. Count a report only if it covers the assigned scope and contains findings or explicit empty sections, counts, a risk rating, and a verdict. A REQUEST CHANGES or REJECT verdict requires at least one BLOCKING or WARNING finding that explains it. Retry each missing or invalid report once if dispatch is still permitted, using a fresh context with the same briefing. Keep completed reports and avoid retrying a dispatch the user declined.
 
 ---
 
@@ -327,7 +321,7 @@ Where reviewers disagree on severity or verdict:
 ### Step 3: Final Verdict Logic
 
 ```
-IF any reviewer found a BLOCKING issue:
+IF any reviewer found a BLOCKING issue or returned REQUEST CHANGES or REJECT:
   Final verdict = REQUEST CHANGES
   (even if the other two approved)
 
@@ -397,7 +391,7 @@ Regression risk = HIGHEST of the three reviewers' risk ratings
 {git log --oneline output}
 ```
 
-If the verdict is REQUEST CHANGES: "Address the blocking issues before merging."
+If the verdict is REQUEST CHANGES: "Address the findings behind the request for changes before merging."
 If APPROVE WITH WARNINGS: "Safe to merge, but consider addressing the warnings."
 If APPROVE: "All three independent reviewers agree: changes are safe, no regressions detected."
 

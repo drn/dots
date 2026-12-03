@@ -1,8 +1,10 @@
 # development-workflows Specification
 
 ## Purpose
-Define portable development workflows for the dev and orchestrate skills, using permitted
-native delegation when available and equivalent single-agent execution otherwise.
+Define portable development and rereview workflows. The dev and orchestrate skills
+can continue in one session when native delegation is unavailable. A complete rereview
+panel requires three independent reviewer reports.
+
 ## Requirements
 ### Requirement: Capability-based execution
 The dev and orchestrate skills SHALL select execution using delegation tools actually
