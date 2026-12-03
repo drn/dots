@@ -146,13 +146,17 @@ Run `dots install agents` to symlink them to `~/.claude/agents/`.
 
 `dots install agents` links explicitly listed extensions from `pi/agent/extensions/` into `~/.pi/agent/extensions/` (or `$PI_CODING_AGENT_DIR/extensions/`). It does not run `pi install`, download extension code, or replace existing extensions. Restart Pi or use `/reload` to load the links.
 
-The `workflow` tool runs read-only research in parallel and passes results to later phases. In interactive Pi, try: **“Use a workflow to map the CLI and configuration in parallel, then summarize how they fit together.”** Pi asks for approval before starting. Workflows use task prompts, not executable scripts; they allow up to eight tasks and three concurrent subagents.
+The `workflow` tool runs a JavaScript orchestration script in Pi’s QuickJS sandbox. Its agents can discover work, run tasks in parallel, and branch on structured results. Try **“Workflow: discover the packages that need migrating, then migrate and test them”** or **“Model tiered: implement and review this change”** to let Pi choose a model per task from the current session’s model scope. There is no workflow launch dialog.
+
+Use `/workflows` in interactive Pi to browse the current session’s runs, phases, and agent details. Press `p` to pause or unpause new dispatch, and `x` to stop a run. Workflow scripts cannot directly access files or the shell; agents can use the parent’s enabled coding tools, subject to the parent’s tool hooks. Agents with write assignments work in the shared checkout, and stopping does not undo edits.
+
+Script workflows require the npm distribution of Pi 1.8 or newer. Runs currently occupy the calling tool until completion, including in headless mode: Pi’s current SDK does not provide a permission-checked executor whose lifetime extends beyond the launch tool call. True background execution is pending that integration. Saving and resuming runs across sessions and large-run tuning are deferred.
 
 The `subagent` tool runs one to three independent, read-only reviewers. Try: **“Use three subagents to review this diff independently for correctness, regressions, and test gaps.”** Each reviewer can use an exact configured `provider/model-id` or inherit the active model. Choose a concrete model; virtual models that can route to another provider are not accepted. Pi asks for terminal approval before dispatch; reviewers use the same Pi provider configuration, not a separate CLI login. They receive their own prompt and any shared diff or briefing, not your conversation or other reviewers’ results.
 
 Reviewers get only `read`, `grep`, `find`, and `ls`. This is not a filesystem sandbox: they can read local files and send content to the approved providers. Each batch has two minutes after approval, and completed results survive sibling failures or cancellation. Tool name `subagent` overlaps with Pi’s optional example extension; enable only one of them.
 
-This avoids fetching third-party extension code at install time, but the links still load code from your current dots checkout. Review updates before loading them. Subagents have no shell or write tools, but this is not an OS sandbox: they can read local files and send content to the selected model provider.
+The installer does not fetch third-party extension code, but the links load code from your current dots checkout. Review updates before loading them. Neither extension isolates the agent from the filesystem at the OS level; agents can send local content to the selected model provider.
 
 ## Project Structure
 

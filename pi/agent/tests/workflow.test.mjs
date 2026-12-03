@@ -1,81 +1,115 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { limits, runWorkflow, validatePhases } from "../extensions/dynamic-workflows/runtime.ts";
+import { workflowIntent } from "../extensions/dynamic-workflows/intent.ts";
+import { WorkflowNavigation } from "../extensions/dynamic-workflows/navigation.ts";
+import { caps, WorkflowRun } from "../extensions/dynamic-workflows/runs.ts";
 
-const phase = (...tasks) => ({ title: "Research", tasks });
-const noProgress = () => {};
+const row = (label, files = []) => ({
+	phase: "Build", label, prompt: label, model: "fixture/model", files, status: "queued", activity: [],
+});
 
-function gate() {
-	let open;
-	const ready = new Promise((resolve) => { open = resolve; });
-	return { open, ready };
+function worker(run, task, started, gates) {
+	return run.enqueue(task, async () => {
+		started.push(task.label);
+		const gate = Promise.withResolvers();
+		gates.set(task.label, gate);
+		return gate.promise;
+	});
 }
 
-test("validates the whole plan, including the total across phases", () => {
-	const full = Array(limits.tasks).fill("inspect");
-	assert.equal(validatePhases([phase(...full)]), limits.tasks);
-	for (const invalid of [
-		[], [phase()], [phase("  ")], [phase("x".repeat(limits.prompt + 1))],
-		[{ title: " ", tasks: ["inspect"] }],
-		[phase(...full), phase("synthesize")], Array(limits.phases + 1).fill(phase("inspect")),
-	]) {
-		assert.throws(() => validatePhases(invalid));
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test("recognizes explicit workflow and tiered invocations without matching questions or quotes", () => {
+	for (const prompt of ["workflow", "Dynamic Workflows: check docs", "Please use a workflow to map this", "Run the workflow for these files"]) {
+		assert.equal(workflowIntent(prompt), "workflow", prompt);
+	}
+	for (const prompt of ["model tiered", "Model tiered: check the diff", "Run a model-tiered workflow to test"]) {
+		assert.equal(workflowIntent(prompt), "tiered", prompt);
+	}
+	for (const prompt of ["What is a workflow?", "`workflow`: this is a quote", "workflowish", "explain dynamic workflows", "workflow examples?"]) {
+		assert.equal(workflowIntent(prompt), undefined, prompt);
 	}
 });
 
-test("caps concurrency, preserves input order, and hands bounded results to the next phase", async () => {
-	const first = gate();
-	const rest = gate();
-	const fourthStarted = gate();
+test("overlapping writers wait, disjoint writers can run, and pause blocks new dispatch", async () => {
+	const run = new WorkflowRun(1, "fixture", () => {});
+	const gates = new Map();
 	const started = [];
-	const progress = [];
-	const task = async (prompt) => {
-		started.push(prompt);
-		if (prompt === "one") await first.ready;
-		if (prompt === "two" || prompt === "three") await rest.ready;
-		if (prompt === "four") fourthStarted.open();
-		if (prompt === "two") throw new Error("model error");
-		if (prompt === "three") return "X".repeat(limits.result * 2);
-		return prompt.startsWith("synthesize") ? "summary" : prompt;
-	};
-	const pending = runWorkflow(
-		[phase("one", "two", "three", "four"), { title: "Summary", tasks: ["synthesize"] }],
-		task, new AbortController().signal, (index) => progress.push(index),
-	);
-	try {
-		assert.deepEqual(started, ["one", "two", "three"]);
-		first.open();
-		await fourthStarted.ready;
-		assert.deepEqual(started, ["one", "two", "three", "four"]);
-		assert.deepEqual(progress, [0]);
-	} finally {
-		first.open();
-		rest.open();
-	}
-	const [research, summary] = await pending;
-	assert.deepEqual(progress, [0, 1]);
-	assert.deepEqual(research.tasks.slice(0, 2), [{ output: "one" }, { error: "model error" }]);
-	assert.equal(research.tasks[2].output.length, limits.result);
-	assert.match(research.tasks[2].output, /\[truncated\]$/);
-	assert.deepEqual(research.tasks[3], { output: "four" });
-	assert.match(started.at(-1), /^synthesize\n\nPrevious phase results/);
-	assert.ok(started.at(-1).endsWith(JSON.stringify([research])));
-	assert.deepEqual(summary.tasks, [{ output: "summary" }]);
+	const jobs = [row("parent", ["pkg/a"]), row("child", ["pkg/a/test"]), row("other", ["pkg/b"]), row("inspect"), row("final")]
+		.map((task) => worker(run, task, started, gates));
+	await tick();
+	assert.deepEqual(started, ["parent", "other", "inspect"]);
+	run.togglePause();
+	gates.get("parent").resolve("done parent");
+	gates.get("other").resolve("done other");
+	await tick();
+	assert.deepEqual(started, ["parent", "other", "inspect"]);
+	assert.equal(run.status, "paused");
+	run.togglePause();
+	await tick();
+	assert.deepEqual(started, ["parent", "other", "inspect", "child", "final"]);
+	for (const gate of gates.values()) gate.resolve("done");
+	await Promise.all(jobs);
+	await run.finish(true, { result: "ok" });
+	assert.equal(run.status, "done");
+	assert.equal(run.outcome, '{"result":"ok"}');
 });
 
-test("cancellation reaches active tasks and leaves queued tasks and later phases unstarted", async () => {
-	const controller = new AbortController();
+test("stop cancels queued work and stays stopping while active work drains", async () => {
+	const run = new WorkflowRun(2, "fixture", () => {});
+	const gates = new Map();
 	const started = [];
-	const aborted = [];
-	const pending = runWorkflow([phase("a", "b", "c", "d"), phase("later")], (prompt, signal) => {
-		started.push(prompt);
-		return new Promise((_, reject) => signal.addEventListener("abort", () => {
-			aborted.push(prompt);
-			reject(signal.reason);
-		}, { once: true }));
-	}, controller.signal, noProgress);
-	controller.abort();
-	await assert.rejects(pending, { name: "AbortError" });
-	assert.deepEqual(started, ["a", "b", "c"]);
-	assert.deepEqual(aborted, started);
+	const settled = Promise.allSettled(Array.from({ length: caps.concurrent + 1 }, (_, i) => worker(run, row(String(i)), started, gates)));
+	await tick();
+	run.stop();
+	assert.equal(run.controller.signal.aborted, true);
+	const finish = run.finish(false, "cancelled");
+	assert.equal(run.status, "stopping");
+	assert.equal(run.agents.at(-1).status, "cancelled");
+	for (const gate of gates.values()) gate.resolve("late output");
+	await finish;
+	assert.equal(run.status, "cancelled");
+	assert.ok((await settled).every(({ status }) => status === "rejected"));
+	assert.equal(started.length, caps.concurrent);
+});
+
+test("run enforces a total agent admission cap even while paused", async () => {
+	const run = new WorkflowRun(3, "fixture", () => {});
+	run.togglePause();
+	const jobs = Array.from({ length: caps.agents }, (_, index) => run.enqueue(row(String(index)), () => assert.fail("dispatched")));
+	const settled = Promise.allSettled(jobs);
+	await assert.rejects(run.enqueue(row("overflow"), () => assert.fail("dispatched")), /exceeded/);
+	assert.equal(run.agents.length, caps.agents);
+	assert.ok((await settled).every(({ status }) => status === "rejected"));
+});
+
+test("workflow browser drills down, shows live tool activity, and returns to run list without stopping it", async () => {
+	const run = new WorkflowRun(3, "Migration", () => {});
+	const task = row("Write fixture", ["fixture.txt"]);
+	const gate = Promise.withResolvers();
+	const pending = run.enqueue(task, () => gate.promise);
+	const navigation = new WorkflowNavigation(() => [run]);
+	assert.match(navigation.screen().choices[0].label, /Migration/);
+	navigation.select();
+	assert.match(navigation.screen().choices[0].label, /Build \(0\/1\)/);
+	navigation.select();
+	assert.match(navigation.screen().choices[0].label, /running.*fixture\/model/);
+	navigation.select();
+	run.activity(task, "edit");
+	assert.match(navigation.screen().detail, /Recent tools: edit/);
+	navigation.togglePause();
+	assert.equal(run.status, "paused");
+	navigation.togglePause();
+	assert.equal(navigation.back(), false);
+	assert.equal(navigation.back(), false);
+	assert.equal(navigation.back(), false);
+	assert.equal(navigation.back(), true);
+	assert.equal(run.status, "running");
+	gate.resolve("updated");
+	await pending;
+	await run.finish(true, "finished migration");
+	navigation.select();
+	navigation.move(1);
+	navigation.select();
+	assert.equal(navigation.screen().detail, "finished migration");
 });
