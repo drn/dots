@@ -75,7 +75,7 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "workflow",
 		label: "Workflow",
-		description: "Run a read-only repository research workflow. Tasks in a phase run concurrently; later phases receive earlier results. Supply task prompts, not code.",
+		description: "Run a read-only repository research workflow without a separate confirmation. Tasks in a phase run concurrently; later phases receive earlier results. Supply task prompts, not code.",
 		executionMode: "sequential",
 		parameters: Type.Object({
 			phases: Type.Array(Type.Object({
