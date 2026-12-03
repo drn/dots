@@ -148,6 +148,10 @@ Run `dots install agents` to symlink them to `~/.claude/agents/`.
 
 The `workflow` tool runs read-only research in parallel and passes results to later phases. In interactive Pi, try: **“Use a workflow to map the CLI and configuration in parallel, then summarize how they fit together.”** Pi asks for approval before starting. Workflows use task prompts, not executable scripts; they allow up to eight tasks and three concurrent subagents.
 
+The `subagent` tool runs one to three independent, read-only reviewers. Try: **“Use three subagents to review this diff independently for correctness, regressions, and test gaps.”** Each reviewer can use an exact configured `provider/model-id` or inherit the active model. Choose a concrete model; virtual models that can route to another provider are not accepted. Pi asks for terminal approval before dispatch; reviewers use the same Pi provider configuration, not a separate CLI login. They receive their own prompt and any shared diff or briefing, not your conversation or other reviewers’ results.
+
+Reviewers get only `read`, `grep`, `find`, and `ls`. This is not a filesystem sandbox: they can read local files and send content to the approved providers. Each batch has two minutes after approval, and completed results survive sibling failures or cancellation. Tool name `subagent` overlaps with Pi’s optional example extension; enable only one of them.
+
 This avoids fetching third-party extension code at install time, but the links still load code from your current dots checkout. Review updates before loading them. Subagents have no shell or write tools, but this is not an OS sandbox: they can read local files and send content to the selected model provider.
 
 ## Project Structure

@@ -26,25 +26,34 @@ func TestInstallPiExtensions(t *testing.T) {
 				agentDir = filepath.Join(home, "pi-override")
 				t.Setenv("PI_CODING_AGENT_DIR", "~/pi-override")
 			}
-			source := filepath.Join(dots, "pi", "agent", "extensions", "dynamic-workflows")
-			if err := os.MkdirAll(source, 0755); err != nil {
-				t.Fatal(err)
+			root := filepath.Join(dots, "pi", "agent", "extensions")
+			names := []string{"dynamic-workflows", "native-subagents"}
+			for _, extension := range names {
+				source := filepath.Join(root, extension)
+				if err := os.MkdirAll(source, 0755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(filepath.Join(source, "index.ts"), nil, 0600); err != nil {
+					t.Fatal(err)
+				}
 			}
-			if err := os.WriteFile(filepath.Join(source, "index.ts"), nil, 0600); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(source, "..", "unreviewed.ts"), nil, 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(root, "unreviewed.ts"), nil, 0600); err != nil {
 				t.Fatal(err)
 			}
 
 			installPiExtensions()
-			dest := filepath.Join(agentDir, "extensions", "dynamic-workflows")
-			first, err := os.Lstat(dest)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got, err := os.Readlink(dest); err != nil || got != source {
-				t.Fatalf("Readlink(%q) = %q, %v; want %q", dest, got, err, source)
+			first := make(map[string]os.FileInfo)
+			for _, extension := range names {
+				dest := filepath.Join(agentDir, "extensions", extension)
+				info, err := os.Lstat(dest)
+				if err != nil {
+					t.Fatal(err)
+				}
+				first[dest] = info
+				source := filepath.Join(root, extension)
+				if got, err := os.Readlink(dest); err != nil || got != source {
+					t.Fatalf("Readlink(%q) = %q, %v; want %q", dest, got, err, source)
+				}
 			}
 
 			other := filepath.Join(agentDir, "extensions", "local.ts")
@@ -52,8 +61,10 @@ func TestInstallPiExtensions(t *testing.T) {
 				t.Fatal(err)
 			}
 			installPiExtensions()
-			if second, err := os.Lstat(dest); err != nil || !os.SameFile(first, second) {
-				t.Fatalf("extension link changed on rerun: %v", err)
+			for dest, info := range first {
+				if second, err := os.Lstat(dest); err != nil || !os.SameFile(info, second) {
+					t.Fatalf("extension link %q changed on rerun: %v", dest, err)
+				}
 			}
 			if data, err := os.ReadFile(other); err != nil || string(data) != "local" {
 				t.Fatalf("unrelated extension changed: %q, %v", data, err)
