@@ -83,6 +83,7 @@ Dots includes 70 reusable slash-command skills for AI coding agents, following t
 | `/deploy-audit` | Audit commits pending between a base branch and a deployed branch/tag for migration, config-wiring, flag, and schema risk, then open the GitHub compare diff |
 | `/deploy-validate` | Post-deploy health check across CI, rollout, error tracking, and monitoring, correlated against deploy timing to filter pre-existing noise |
 | `/merge` | Merge current branch to master via GitHub PR |
+| `/land [squash] [skip-improve]` | Review, fix, improve, and merge the current branch. Use `/land squash` to land the PR as one commit. |
 | `/debug` | Multi-agent competing hypotheses debugging |
 | `/dev` | Iterative development, testing, and review with native agents or single-agent fallback in any harness |
 | `/orchestrate` | Dependency-aware builds with optional native delegation and model tiering; falls back to single-agent execution |
@@ -158,6 +159,14 @@ Reviewers get only `read`, `grep`, `find`, and `ls`. This is not a filesystem sa
 
 The installer does not fetch third-party extension code, but the links load code from your current dots checkout. Review updates before loading them. Neither extension isolates the agent from the filesystem at the OS level; agents can send local content to the selected model provider.
 
+### Text-to-speech
+
+`tts` uses Kokoro locally or OpenAI with `--remote`. It skips speech when
+CoreAudio reports active input from any device, including USB or Bluetooth
+mics selected inside a call app. It checks again before starting playback.
+If macOS cannot report app-level input activity, `tts` falls back to checking
+the system default input only.
+
 ## Project Structure
 
 ```
@@ -200,7 +209,7 @@ The installer does not fetch third-party extension code, but the links load code
 │   ├── home-scp/              # SCP helper
 │   ├── slack/                  # Slack read-only client
 │   ├── gmail/                  # Gmail read-only client
-│   └── tts/                    # Text-to-speech via OpenAI API
+│   └── tts/                    # Text-to-speech via Kokoro or OpenAI
 │
 ├── bin/                       # 35 shell scripts installed to ~/bin
 ├── home/                      # Dotfiles symlinked to ~/

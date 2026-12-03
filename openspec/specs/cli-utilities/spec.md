@@ -9,9 +9,7 @@ status probes, network/IP helpers, git workflow helpers, read-only API clients,
 developer tooling, and status-line/UI renderers.
 
 This spec documents the behavior that ships today.
-
 ## Requirements
-
 ### Requirement: System Status Probes
 
 The system status utilities SHALL print a single status value to stdout for use
@@ -116,8 +114,12 @@ an annotated git tag.
 `tmux-status` SHALL render tmux status-bar segments by position
 (`left`/`center`/`right`/`center-current`), scaling detail to the provided width.
 `tts` SHALL speak provided text aloud, defaulting to a local Kokoro TTS engine
-with an optional `--remote` OpenAI mode, and SHALL skip playback while the
-microphone is active.
+with an optional `--remote` OpenAI mode. Both modes SHALL skip synthesis when
+macOS reports active CoreAudio input and SHALL recheck before starting playback
+after acquiring the playback lock. Input detection SHALL include capture from
+non-default devices without opening or recording from any device. When client input
+activity cannot be determined, TTS SHALL fall back to the existing best-effort
+system-default-input check.
 
 #### Scenario: Width-responsive tmux status
 
@@ -126,5 +128,20 @@ microphone is active.
 
 #### Scenario: TTS skips while mic active
 
-- **WHEN** `tts <text>` runs while the microphone is in use
-- **THEN** it does not play audio
+- **WHEN** `tts <text>` runs while a call app is capturing from an external microphone that is not the macOS default input
+- **THEN** it does not synthesize or play audio
+
+#### Scenario: Capture starts before playback
+
+- **WHEN** capture starts during synthesis or while waiting for the playback lock and remains active when playback would start
+- **THEN** TTS does not start playback
+
+#### Scenario: Output-only audio does not suppress TTS
+
+- **WHEN** CoreAudio reports output activity but no active input streams
+- **THEN** the microphone guard does not block TTS
+
+#### Scenario: Client input activity cannot be determined
+
+- **WHEN** the CoreAudio client input query is unavailable or inconclusive
+- **THEN** TTS uses the existing best-effort check for the default input device
