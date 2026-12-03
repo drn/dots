@@ -7,10 +7,9 @@
 ## 2. Background runs and browser
 - [x] 2.1 Build a session-owned run registry and a synchronous/headless path.
 - [x] 2.2 Add live status and browse run, phase, and agent details for the current session, with pause, unpause, and stop.
-- [ ] 2.3 Obtain and verify a supported Pi SDK executor for detached tools; check denied writes, unique call identities across intervening turns, and cancellation on session replacement.
-- [ ] 2.4 Return interactive launch receipts without blocking the parent when the safe detached executor is available; test completion delivery and isolation from other sessions.
+Detached tool execution and launch receipts are deferred; see `design.md` for the SDK prerequisite.
 
 ## 3. Verification and docs
-- [ ] 3.1 Test data-dependent dispatch, schema validation, model errors, execution limits, denied tools, partial writes on cancellation, and live browser navigation.
-- [ ] 3.2 Document invocation, controls, limitations, and future work in `README.md`; run project checks.
-- [ ] 3.3 Archive the change into the base spec before merge.
+- [x] 3.1 Test data-dependent dispatch, schema validation, model errors, execution limits, denied tools, partial writes on cancellation, and browser navigation. Run Pi SDK integration tests in CI.
+- [x] 3.2 Document invocation, controls, limitations, and future work in `README.md`; run project checks.
+- [x] 3.3 Archive the change into the base spec before merge.

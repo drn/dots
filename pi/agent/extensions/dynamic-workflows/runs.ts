@@ -23,7 +23,11 @@ export function describeError(error: unknown): string {
 
 function overlap(a: string, b: string): boolean {
 	if (a === "." || b === ".") return true;
-	return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+	// Serialize case/Unicode aliases conservatively, including on a default macOS volume.
+	const key = (path: string) => path.normalize("NFC").toLowerCase();
+	const left = key(a);
+	const right = key(b);
+	return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
 
 export class WorkflowRun {

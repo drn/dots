@@ -13,7 +13,7 @@ Direct user requests using the case-insensitive whole-word triggers `dynamic wor
 
 The tool SHALL support optional exact per-agent `provider/model-id` selections, with the calling model as the default. Tiered requests SHALL let the coordinator choose from available models within the session's scope based on task difficulty and known cost. The extension SHALL reject invalid explicit selections without substitution and report the model used for each agent.
 
-Interactive launches SHALL return a run ID promptly and continue in the owning session's background. The extension SHALL deliver a final outcome to that session and provide a synchronous noninteractive path without dialogs. Interactive Pi SHALL provide a live status indicator and `/workflows` to browse active and recent completed runs, their phases, and individual agents' statuses, models, prompts, recent activity, and bounded results or errors. The browser SHALL support pausing new dispatch, unpausing a live run, and stopping a run. The extension SHALL cancel and discard live state when the owning session is torn down. Durable resume and saved workflow commands are not required.
+Workflow executions SHALL remain attached to the launching tool call and return their final outcome without requiring a UI. Interactive Pi SHALL provide a live status indicator and `/workflows` to browse active and recent completed runs, their phases, and individual agents' statuses, models, prompts, recent activity, and bounded results or errors. The browser SHALL support pausing new dispatch, unpausing a live run, and stopping a run. The extension SHALL request cancellation and discard live state when the owning session is torn down. Detached execution, durable resume, and saved workflow commands are out of scope.
 
 #### Scenario: Prompt-free result-driven implementation
 - **WHEN** the user asks for a workflow to discover packages, migrate those that need changes, test them, and retry failures
@@ -30,9 +30,9 @@ Interactive launches SHALL return a run ID promptly and continue in the owning s
 - **AND** agents use their selected models, or the active calling model when no selection is specified
 - **AND** an invalid explicit model never starts that agent under a fallback model
 
-#### Scenario: Browse a background run
+#### Scenario: Browse a foreground run
 - **WHEN** a workflow is launched in the interactive terminal
-- **THEN** the user can continue interacting with Pi before it finishes
+- **THEN** the workflow remains attached to the calling turn
 - **AND** the user can open and close `/workflows` without interrupting it, drill down to an individual agent, and inspect the final outcome after it finishes
 
 #### Scenario: Pause and stop a live run
@@ -46,4 +46,4 @@ Interactive launches SHALL return a run ID promptly and continue in the owning s
 
 #### Scenario: Session teardown
 - **WHEN** the owning interactive session is closed, replaced, or reloaded
-- **THEN** its background work is cancelled and its run state is not restored
+- **THEN** cancellation is requested for its active work and its run state is not restored

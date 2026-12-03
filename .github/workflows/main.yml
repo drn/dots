@@ -20,6 +20,11 @@ jobs:
         with:
           node-version: '24'
       - run: node --test pi/agent/tests/*.test.mjs
+      - name: Test Pi SDK integration
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pi-sdk" --ignore-scripts --no-audit --no-fund @earendil-works/pi-coding-agent@1.8.0
+          PI_SDK_ENTRY="$RUNNER_TEMP/pi-sdk/node_modules/@earendil-works/pi-coding-agent/dist/index.js" \
+            node --test pi/agent/tests/*.integration.mjs
 
   ci:
     name: CI

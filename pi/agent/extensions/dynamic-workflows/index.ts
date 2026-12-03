@@ -43,8 +43,7 @@ export default function (pi: ExtensionAPI) {
 	const observers = new Set<() => void>();
 
 	pi.on("input", (event) => {
-		if (event.source === "extension") return;
-		const intent = workflowIntent(event.text);
+		const intent = event.source === "extension" ? undefined : workflowIntent(event.text);
 		invocation = intent ? { text: event.text, intent } : undefined;
 	});
 	pi.on("before_agent_start", (event, ctx) => {

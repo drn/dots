@@ -35,7 +35,7 @@ test("overlapping writers wait, disjoint writers can run, and pause blocks new d
 	const run = new WorkflowRun(1, "fixture", () => {});
 	const gates = new Map();
 	const started = [];
-	const jobs = [row("parent", ["pkg/a"]), row("child", ["pkg/a/test"]), row("other", ["pkg/b"]), row("inspect"), row("final")]
+	const jobs = [row("parent", ["pkg/A"]), row("child", ["pkg/a/test"]), row("other", ["pkg/b"]), row("inspect"), row("final")]
 		.map((task) => worker(run, task, started, gates));
 	await tick();
 	assert.deepEqual(started, ["parent", "other", "inspect"]);
