@@ -114,8 +114,8 @@ Dots includes 70 reusable slash-command skills for AI coding agents, following t
 | `/markdown-preview` | Render a Markdown file to GitHub-flavored HTML via `gh api /markdown` and open a styled local preview (light + dark) |
 | `/improve` | Improve skills, capture context and knowledge |
 | `/batch-pr-review` | Review a batch or stack of PRs, describe every change, verify findings, and build a private review artifact |
-| `/rereview` | Re-review with fresh eyes, zero regressions |
-| `/rereview-loop` | Run `/rereview`, fix the findings, and loop until reviewers approve clean |
+| `/rereview` | Re-review with independent reviewers using models and delegation available in the active harness |
+| `/rereview-loop` | Run `/rereview`, fix findings, and repeat until a complete panel meets the selected severity threshold |
 | `/devils-advocate` | Contrarian review perspective |
 | `/perf` | Performance analysis |
 | `/prune` | Branch cleanup |

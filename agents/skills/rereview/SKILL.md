@@ -5,7 +5,7 @@ description: "Re-review with fresh eyes. Zero regressions. Go slow and analyze e
 
 # Fresh-Eyes Re-Review
 
-Re-review all branch changes from scratch with independent competing reviewers. Designed for when you need absolute confidence before merging -- no regressions, no blind spots.
+Re-review all branch changes from scratch with independent reviewers in the active harness.
 
 ## Arguments
 
@@ -21,13 +21,15 @@ Re-review all branch changes from scratch with independent competing reviewers. 
 - Changes vs main: !`git diff --stat origin/main...HEAD 2>/dev/null | head -50`
 - Changes vs master: !`git diff --stat origin/master...HEAD 2>/dev/null | head -50`
 
+Collect the same context with the available command and file tools if the harness leaves these expressions unexpanded.
+
 ## Overview
 
 You are the **lead coordinator** for a fresh-eyes re-review. Your job:
 
 1. Gather every change on the branch
 2. Run the full test suite to establish a regression baseline
-3. Launch 3 independent reviewer sub-agents in parallel -- they do NOT see each other's findings
+3. Dispatch three independent reviewers in parallel when the harness supports it
 4. Synthesize their reports, surface disagreements, and produce a final verdict
 
 **Core principle:** This is a slow, paranoid review. Speed does not matter. Thoroughness does. Every changed line must be analyzed. Every behavior change must be justified. If there is any doubt about a regression, it is flagged as BLOCKING.
@@ -57,9 +59,9 @@ git log --oneline {base}...HEAD           # all commits on this branch
 
 3. **Read every changed file in its entirety.** Not just the diff -- the full file. Reviewers need surrounding context to catch regressions.
 
-4. **For each changed file, also identify and read its callers/dependents.** Use Grep to find other files that import, require, or reference the changed files. Read those too. The reviewers need to understand what might break.
+4. **For each changed file, also identify and read its callers/dependents.** Use the available search tools to find files that import, require, or reference the changed files. Read those too. The reviewers need to understand what might break.
 
-If there are no changes to review, tell the user and stop.
+If there are no changes to review, report panel status NO CHANGES and stop.
 
 ---
 
@@ -91,11 +93,11 @@ Record lint result: CLEAN, WARNINGS, or ERRORS.
 
 ## Phase 2: Launch Independent Reviewers
 
-**Launch all 3 reviewers in a single message with 3 parallel Task tool calls.** Each reviewer gets the SAME data but works independently. They MUST NOT see each other's findings.
+1. **Choose native dispatch.** Inspect the tools available and permitted in the active harness. Use only native sub-agent or workflow tools that give each reviewer a fresh context. Dispatch Alpha, Bravo, and Charlie together when parallel execution is supported. Keep reviewer results out of every other reviewer's context, including when dispatching serially or retrying. If no permitted tool can provide independent contexts, report panel status UNAVAILABLE, zero reviewers, and the reason. Stop without a verdict.
 
-Use `subagent_type="general-purpose"` and `model: "sonnet"` for all reviewers.
+2. **Choose reviewer models.** When the native tool permits explicit model selection, honor user-specified models and applicable project model preferences using the project's resolver if required. Choose suitable models from those supported by the tool. Reviewers may share a model because independence comes from separate contexts. If the requested or configured model is unavailable, state the limitation and use a supported model or the tool default as permitted. Omit the model override when the tool cannot accept one.
 
-**Write the shared briefing to one file; do not inline it three times.** Fill in the reviewer briefing template below once (branch, commits, changed files list, test baseline, safe commands, skim paths, accepted limits) and save it to a scratch file outside the worktree, for example `$TMPDIR/rereview-brief-{safe-branch}.md` (where {safe-branch} is the branch name with every `/` replaced by `-`). Each Task prompt is then a short stub: "You are REVIEWER {ALPHA / BRAVO / CHARLIE}. Read your full briefing from {path} and follow it exactly." This cuts prompt size roughly 3x with no loss of quality, and guarantees all three reviewers see identical data. The reviewers read changed and dependent files themselves from the worktree, so the brief lists their paths instead of embedding full contents.
+3. **Send one consistent briefing.** Fill in the template once. If reviewers can read a shared scratch directory outside the worktree, save the briefing in a directory unique to this review. In each native prompt, assign the role, instruct the reviewer to analyze the change read-only using the briefing's scope and rubric, and request its report format. Include the path to the briefing, or include the briefing in the prompt when shared file access is unavailable. Give each reviewer access to the same worktree and review scope. If the tool cannot provide enough context to review the full scope, report that limitation as incomplete coverage.
 
 If the caller (for example /rereview-loop) supplied a list of **accepted limits and pushed-back findings**, include it in the briefing under ACCEPTED LIMITS.
 
@@ -109,19 +111,19 @@ For large diffs, list in the briefing which changed paths are generated code, lo
 
 ### Large Diff Handling
 
-If the diff exceeds 30KB, save it to a temp file instead of passing it inline:
+If the diff exceeds 30KB and reviewers can read a shared scratch directory, save the diff there and reference its path in the briefing:
 
 ```bash
-git diff {base}...HEAD > "$TMPDIR/review-diff-{safe-branch}.txt"   # safe-branch: replace "/" with "-"
+git diff {base}...HEAD > "{scratch dir}/review-diff.txt"
 ```
 
 Then replace the `FULL DIFF` section in the briefing with the following. Keep this file outside the worktree too:
 
 ```
-FULL DIFF: Read the diff from {scratch dir}/review-diff-{safe-branch}.txt
+FULL DIFF: Read the diff from {scratch dir}/review-diff.txt
 ```
 
-This prevents context window overflow in reviewer agents.
+Without shared scratch access, include the exact diff command and its scope in the briefing so each reviewer can read the same diff in the worktree. If the reviewers cannot retrieve the full diff, report incomplete coverage.
 
 ### Reviewer Briefing Template
 
@@ -253,7 +255,7 @@ Go through the diff line by line. For each hunk:
 
 ## Output Format
 
-**Length budget:** keep your individual report (you are one of three reviewers — this budget is per-reviewer, not for all three combined) under 4 KB. Use one-line entries in tables; one or two sentences per finding. Don't reproduce code in the report — just file:line references. Long reports tend to get truncated when returned to the coordinator, and a truncated report is worse than a tight one. If you have many findings, prioritize BLOCKING > WARNING > INFO and keep INFO terse.
+**Length budget:** Keep each report under 4 KB or any smaller limit provided by the coordinator for the native tool. Use one-line table entries, short findings with file:line references, and brief evidence. Prioritize BLOCKING, then WARNING, then INFO. Preserve the Summary within the limit.
 
 Classify every finding as:
 - **BLOCKING**: Must fix before merging. Includes: any unintentional behavior change, any regression risk without test coverage, any security issue, any broken API contract.
@@ -299,13 +301,13 @@ Structure your report EXACTLY as follows:
 Do NOT rush. Analyze every changed line. If you are uncertain about something, flag it -- false positives are acceptable, false negatives are not.
 ```
 
-**Wait for all 3 reviewer sub-agents to return their reports.**
+Wait for reviewer results before synthesis. Count a report only if it covers the assigned scope and contains findings or explicit empty sections, counts, a risk rating, and a verdict. Retry each missing or invalid report once if dispatch is still permitted, using a fresh context with the same briefing. Keep completed reports and avoid retrying a dispatch the user declined.
 
 ---
 
 ## Phase 3: Synthesis
 
-After all 3 reviewers report, produce the final consolidated report.
+Report COMPLETE for three valid independent reports. With fewer than three, report “Panel status: INCOMPLETE” with the count, identify missing reviewers and why, and summarize findings from the reports received. Reserve the panel verdict for COMPLETE and skip the agreement and verdict rules below for INCOMPLETE.
 
 ### Step 1: Cross-Reference Findings
 
@@ -350,6 +352,8 @@ Regression risk = HIGHEST of the three reviewers' risk ratings
 # Fresh-Eyes Re-Review: {branch name}
 
 ## Verdict: {APPROVE / APPROVE WITH WARNINGS / REQUEST CHANGES}
+**Panel status:** COMPLETE (3 of 3 independent reports)
+**Reviewer models:** {actual models if known, or harness default / unknown}
 **Regression risk:** {LOW / MEDIUM / HIGH}  (LOW = no regressions found; HIGH = significant regression risk. Read literally — LOW is good.)
 
 ## Reviewer Agreement
@@ -403,7 +407,7 @@ If APPROVE: "All three independent reviewers agree: changes are safe, no regress
 
 | Failure | Action |
 |---------|--------|
-| Sub-agent fails to spawn | Retry once. Proceed with 2 reviewers if a third can't start. Note reduced coverage in report. |
-| Sub-agent returns empty or malformed report | Note in summary. Proceed with available reports. |
+| No permitted native dispatch can isolate reviewers | Report UNAVAILABLE and the reason. |
+| Reviewer fails to start or returns an empty or malformed report | Retry that reviewer once if permitted. If the report is still missing or invalid, report INCOMPLETE with the actual count and available findings. |
 | Test suite fails to run | Note in report. Flag as increased regression risk in the synthesis. |
-| No changes to review | Tell the user and stop. |
+| No changes to review | Report NO CHANGES and stop. |

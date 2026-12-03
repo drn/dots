@@ -5,7 +5,7 @@ description: "Iteratively run /rereview, fix the findings, and loop until review
 
 # Re-Review Loop
 
-Run `/rereview` repeatedly: review → fix the findings → re-review → repeat. Stop when all three reviewers approve with zero BLOCKING and zero WARNING findings, when the iteration cap is hit, or when an iteration makes no progress.
+Run `/rereview` repeatedly, fixing findings between rounds. The loop stops on a complete panel that meets the selected severity threshold, an unavailable or incomplete panel, the iteration cap, or repeated findings without progress.
 
 ## Arguments
 
@@ -24,6 +24,8 @@ Run `/rereview` repeatedly: review → fix the findings → re-review → repeat
 - Git status: !`git status --short`
 - Commits vs main: !`git log origin/main..HEAD --oneline 2>/dev/null | head -20`
 - Commits vs master: !`git log origin/master..HEAD --oneline 2>/dev/null | head -20`
+
+Collect the same context with the available command and file tools if the harness leaves these expressions unexpanded.
 
 ## Overview
 
@@ -83,17 +85,21 @@ Announce the run:
 
 ## Phase 1: Run /rereview
 
-Invoke the `/rereview` skill via the Skill tool, passing `rereview_scope` as its argument (empty string if no scope was given). **Pass the current `accepted_limits` list along** (state it in the invocation so `/rereview` includes it in the reviewer briefing under ACCEPTED LIMITS); without it reviewers re-flag settled items every round. Wait for it to complete and capture the full final report.
+Run the rereview skill through the active harness. Use its native skill invocation when available. Otherwise, read the installed rereview skill (the sibling `rereview/SKILL.md` under the shared skills directory) and follow its phases in the current session. For either route, provide `rereview_scope` as the optional argument and carry the current `accepted_limits` list into the reviewer briefing. Capture the panel status and full report before continuing.
 
 `/rereview` will:
 1. Gather all changed files and dependents
 2. Run the test + lint baseline
-3. Launch 3 independent reviewers in parallel
-4. Synthesize a final verdict
+3. Dispatch three independent reviewers using supported native tools and models, in parallel when supported
+4. Synthesize the available findings and report panel coverage
 
-You will receive a markdown report with: a final verdict, a per-reviewer agreement table, and consolidated lists of Blocking Issues, Warnings, Suggestions, Disagreements, and Missing Test Coverage.
+A complete panel returns a verdict, a per-reviewer agreement table, and consolidated findings.
 
-If `/rereview` reports "no changes to review," the loop is trivially clean -- exit with the success summary in Phase 4.
+Check panel status before reading findings counts:
+
+- NO CHANGES → go to Phase 4 with status CLEAN and report that there was nothing to review.
+- UNAVAILABLE or INCOMPLETE → go to Phase 4 with status ERROR. Include the reason, number of valid reports, and any available findings. Preserve these findings for the user.
+- COMPLETE → continue to Phase 2 after confirming all three independent reports are represented.
 
 ---
 
@@ -263,14 +269,15 @@ When the loop exits, output:
 ```
 # Re-review loop finished
 
-**Status:** {CLEAN / APPROVED_WITH_WARNINGS_IGNORED / MAX_ITERATIONS / STUCK}
+**Status:** {CLEAN / APPROVED_WITH_WARNINGS_IGNORED / MAX_ITERATIONS / STUCK / ERROR}
 **Iterations run:** {N} of {max_iterations}
 **Total findings addressed:** {count} (B: {x}, W: {y}, I: {z})
 **Total verified false positives:** {count} (disproven by real command output, not judgment)
 **Total findings pushed back:** {count} (judgment calls; excludes verified false positives)
 **Total findings deferred:** {count}
-**Final verdict from /rereview:** {verdict}
-**Final regression risk:** {LOW / MEDIUM / HIGH}
+**Final panel status:** {COMPLETE / NO CHANGES / UNAVAILABLE / INCOMPLETE / UNKNOWN}
+**Final verdict from /rereview:** {verdict or "Unavailable"}
+**Final regression risk:** {LOW / MEDIUM / HIGH / unavailable}
 
 ## Commits added by this loop
 {git log --oneline of commits made during the loop}
@@ -284,9 +291,11 @@ When the loop exits, output:
 ## Recommendation
 {One of:
   - "Clean — safe to push and merge." (if `push` was passed: "Clean — already pushed; safe to merge.")
+  - "No changes to review."
   - "Warnings remain (ignored per `severity=blocking`). Review the warnings list before merging."
   - "Iteration cap hit with findings still open. Re-run /rereview-loop, raise max=, or address remaining items manually."
-  - "Loop is stuck — reviewers re-flagged the same findings after a fix attempt. Manual investigation needed."}
+  - "Loop is stuck — reviewers re-flagged the same findings after a fix attempt. Manual investigation needed."
+  - For ERROR, describe the failure and any outstanding findings.}
 ```
 
 Do NOT push the branch unless `push` was passed or the user asked for it (use `git push -u origin HEAD`). Do NOT open a PR. The loop's job is to drive findings to zero; merging is the user's decision.
@@ -297,7 +306,8 @@ Do NOT push the branch unless `push` was passed or the user asked for it (use `g
 
 | Failure | Action |
 |---------|--------|
-| `/rereview` errors out or returns no report | Retry once. If still failing, exit with status = ERROR and surface the message. |
+| `/rereview` errors out or omits a usable panel status or report | Retry once. If still failing, go to Phase 4 with status ERROR and surface the message. |
+| `/rereview` reports UNAVAILABLE or INCOMPLETE | Go directly to Phase 4 with status ERROR after rereview finishes its own recovery. |
 | Test suite breaks mid-loop and you can't fix it | Stop. Do NOT commit broken tests. Report the failing test and last attempted fix. |
 | A finding is unclear or contradictory across reviewers | Apply the most conservative interpretation. Note the ambiguity in the iteration heartbeat. |
 | Same findings re-appear after a fix attempt (stuck) | One more attempt with a different approach, then exit with status = STUCK and surface the diff of the failed fix. |
