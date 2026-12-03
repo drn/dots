@@ -10,7 +10,12 @@ Run the full review-fix-improve-fix-merge pipeline to land the current branch.
 
 ## Arguments
 
-- `$ARGUMENTS` - Optional: flags to customize the pipeline (e.g., "skip-improve" to skip the improve phase)
+Read `$ARGUMENTS` as whitespace-separated options. Match whole words only; the options can appear in either order.
+
+- `squash` — squash the PR into one commit on the default branch at merge time, without squashing local commits first.
+- `skip-improve` — skip Phases 3 and 4.
+
+Without `squash`, use the normal merge-method selection.
 
 ## Context
 
@@ -128,7 +133,7 @@ Print a summary of what was addressed:
 
 ## Phase 3: Improve
 
-Check if `$ARGUMENTS` contains "skip-improve". If so, skip to Phase 5.
+If `skip-improve` was supplied as an argument, skip to Phase 5.
 
 **PIPELINE CONTINUATION RULE: You are mid-pipeline. After the improve analysis completes, you MUST continue to Phase 4 and Phase 5. Do NOT stop, summarize, or wait for user input. The /land pipeline is not complete until Phase 5 finishes.**
 
@@ -161,11 +166,11 @@ Print:
 
 ## Phase 5: Merge
 
-Invoke the `/merge` skill to land the branch into master.
+Invoke the `/merge` skill to land the branch into the default branch. If `squash` was supplied, instruct `/merge` to pass `--method squash` to its script on the initial attempt and every retry. This is an explicit method choice: do not ask whether to preserve commits, squash the local branch first, or fall back to another method. If the squash merge cannot proceed, report the blocker. Without `squash`, leave the merge-method selection unchanged.
 
 Handle merge script exit codes as documented in the `/merge` skill (conflicts, nothing to merge, review blocked, checks failing, unreadable, or pending — the gate covers every PR check even when the repo has no required checks — and errors).
 
-**If CI fails on tests unrelated to your PR**, fix them inline as part of `/land` rather than rebasing or treating the merge as blocked. Pre-existing flakes (timing-sensitive tests, data races on shared mutable state, environment-dependent assertions) are normal during a `/land` cycle on a project with sparse CI history. Capture each fix as its own commit with a message that names the flake and the cause (e.g., "fix flaky-test sleep timing on slower CI" or "fix data race on shared buffer under -race") so the rationale stays clear in history. Then re-run `/merge`.
+**If CI fails on tests unrelated to your PR**, fix them inline as part of `/land` rather than rebasing or treating the merge as blocked. Pre-existing flakes (timing-sensitive tests, data races on shared mutable state, environment-dependent assertions) are normal during a `/land` cycle on a project with sparse CI history. Capture each fix as its own commit with a message that names the flake and the cause (e.g., "fix flaky-test sleep timing on slower CI" or "fix data race on shared buffer under -race") so the rationale stays clear in history. Then re-run `/merge` with the same method request.
 
 ## Phase 5b: Switch worktree to default branch
 

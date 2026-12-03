@@ -83,6 +83,7 @@ Dots includes 70 reusable slash-command skills for AI coding agents, following t
 | `/deploy-audit` | Audit commits pending between a base branch and a deployed branch/tag for migration, config-wiring, flag, and schema risk, then open the GitHub compare diff |
 | `/deploy-validate` | Post-deploy health check across CI, rollout, error tracking, and monitoring, correlated against deploy timing to filter pre-existing noise |
 | `/merge` | Merge current branch to master via GitHub PR |
+| `/land [squash] [skip-improve]` | Review, fix, improve, and merge the current branch. Use `/land squash` to land the PR as one commit. |
 | `/debug` | Multi-agent competing hypotheses debugging |
 | `/dev` | Iterative development, testing, and review with native agents or single-agent fallback in any harness |
 | `/orchestrate` | Dependency-aware builds with optional native delegation and model tiering; falls back to single-agent execution |

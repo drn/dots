@@ -84,13 +84,15 @@ The script fails closed on CI. It waits for pending checks (default 1200s, overr
 
 #### Choosing a merge method
 
-The script defaults to **squash** (collapses all commits into one). Pick a different method when squash would lose intentional structure:
+If the user or calling skill requests a specific method, pass it explicitly on the first attempt and every retry. Do not apply the heuristic below or fall back to another method. If the requested method cannot be used, report why.
 
-- `--method squash` (default) — single commit, ideal for a stream of WIP commits.
+Without an explicit method, the script tries permitted methods in order: squash, rebase, then merge. Pick a method when the default behavior would lose intentional structure:
+
+- `--method squash` — single commit, ideal for a stream of WIP commits.
 - `--method merge` (alias `--merge`) — preserves all commits via a merge commit. Use when each commit is independently meaningful and you want to keep the merge boundary visible on master.
 - `--method rebase` (alias `--rebase`) — preserves all commits linearly via fast-forward / rebase. **Use this when the user has deliberately split work into multiple commits** (e.g., the user ran `/squash` to condense 7 commits into 2 separate logical commits, and wants both on master). A naive squash merge here would silently undo that intent.
 
-Heuristic: if the branch has more than one commit AND the commit messages look distinct rather than incremental ("WIP", "fix typo"), confirm with the user before using the default squash. The deliberate-split case is common after `/squash`.
+Heuristic (only when no method was requested): if the branch has more than one commit AND the commit messages look distinct rather than incremental ("WIP", "fix typo"), confirm with the user before using the default squash. The deliberate-split case is common after `/squash`.
 
 #### Post-merge worktree state
 
@@ -130,7 +132,7 @@ On a repo where you hold admin, `/merge` lands the PR through the review gate it
   2. Drop the symlink-conversion commit from the branch (e.g., `git rebase -i master` and drop it, or `git reset --soft <sha-before-symlink-commit>` then re-stage selectively).
   3. Rebase the remaining commits onto master cleanly.
   4. Rebuild the symlink-conversion commit fresh against current master — re-source the symlink target's content from the *current* master file, not from the original AGENTS.md content captured on the branch.
-  5. Re-run the merge script with `--skip-rebase`.
+  5. Re-run the merge script with `--skip-rebase`, preserving any explicit `--method`.
 
 - **Exit 3** — Tell the user: "Nothing to merge — branch has no commits ahead of the default branch."
 - **Exit 4 (review blocked)** — Review is required (`REVIEW_REQUIRED`/`CHANGES_REQUESTED`) and both the `--admin` bypass and auto-merge failed. The script prints the **actual** `gh pr merge --admin` error (`admin merge error: …`) alongside the auto-merge error — read it before concluding anything. Do **not** assume "no admin"; an admin merge fails for several reasons, and a **pending required status check** is the most common (gh refuses an admin merge until required checks resolve, even for an admin).
