@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 )
 
@@ -192,6 +193,9 @@ func TestBuildRequest_PayloadFields(t *testing.T) {
 
 func TestSpeakLocal_SkipsWhenMicActive(t *testing.T) {
 	defer stubMic(true)()
+	origPython := kokoroPython
+	kokoroPython = filepath.Join(t.TempDir(), "python-must-not-be-needed")
+	t.Cleanup(func() { kokoroPython = origPython })
 
 	err := speakLocal("test", "af_heart", 1.0)
 	if err != nil {
@@ -216,6 +220,10 @@ func TestSpeakLocal_Success(t *testing.T) {
 
 func TestSpeakRemote_SkipsWhenMicActive(t *testing.T) {
 	defer stubMic(true)()
+	t.Setenv("OPENAI_API_KEY", "test-key")
+	origURL := apiURL
+	apiURL = "://invalid"
+	t.Cleanup(func() { apiURL = origURL })
 
 	err := speakRemote("test", "alloy", 1.0, "tts-1")
 	if err != nil {
@@ -252,6 +260,51 @@ func TestSpeakRemote_Success(t *testing.T) {
 	err := speakRemote("test speech", "alloy", 1.4, "tts-1")
 	if err != nil {
 		t.Errorf("speakRemote returned error: %v", err)
+	}
+}
+
+func TestSpeakRemote_CaptureStartsDuringSynthesis(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "test-key")
+	captureStarted := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(captureStarted)
+		_, _ = io.WriteString(w, "fake-audio-data")
+	}))
+	defer server.Close()
+
+	origURL, origPlay, origLock, origMic := apiURL, playCmd, lockPath, micActive
+	t.Cleanup(func() {
+		apiURL, playCmd, lockPath, micActive = origURL, origPlay, origLock, origMic
+	})
+	dir := t.TempDir()
+	apiURL = server.URL
+	playCmd = filepath.Join(dir, "player-must-not-run")
+	lockPath = filepath.Join(dir, "playback.lock")
+	micActive = func() bool {
+		select {
+		case <-captureStarted:
+			// A second file description must not be able to acquire the lock.
+			probe, err := os.OpenFile(lockPath, os.O_RDWR, 0)
+			if err != nil {
+				t.Fatalf("opening lock during final mic check: %v", err)
+			}
+			defer probe.Close()
+			if err := syscall.Flock(int(probe.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != syscall.EWOULDBLOCK {
+				t.Errorf("final mic check must hold the playback lock; flock returned %v", err)
+			}
+			return true
+		default:
+			return false
+		}
+	}
+
+	if err := speakRemote("test", "alloy", 1.0, "tts-1"); err != nil {
+		t.Fatalf("expected speech to be skipped, got: %v", err)
+	}
+	select {
+	case <-captureStarted:
+	default:
+		t.Fatal("expected synthesis request before playback was skipped")
 	}
 }
 
