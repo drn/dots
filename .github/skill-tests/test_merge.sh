@@ -149,6 +149,53 @@ test_method_long_flag_accepted() {
   assert_not_contains "$_CAPTURED" "unbound variable" "should not crash under set -u"
 }
 
+_run_explicit_squash() {
+  local check_counts="$1"
+  _source_merge
+  PR_NUMBER=1
+  REPO_SLUG=o/r
+  # These mocks are called by merge.sh, which _source_merge loads via eval.
+  # Leave argument parsing, the CI gate, and gh argument construction intact.
+  # shellcheck disable=SC2329
+  {
+    determine_target() { :; }
+    get_branch() { :; }
+    do_fetch() { :; }
+    detect_default_branch() { :; }
+    repair_remote_head() { :; }
+    check_commits() { :; }
+    do_rebase() { :; }
+    do_push() { :; }
+    ensure_pr() { :; }
+    check_pr_state() { :; }
+    detect_allowed_methods() { ALLOWED_METHODS=(rebase merge); }
+    read_check_counts() { echo "$check_counts"; }
+    gh() {
+      printf 'merge attempt: %s\n' "$*"
+      echo "Squash merge is unavailable" >&2
+      return 1
+    }
+  }
+  main --method squash title body
+}
+
+test_explicit_squash_does_not_fall_back() {
+  capture _run_explicit_squash "required 0 0"
+  assert_eq "$_CAPTURED_EXIT" "1" "should fail when explicit squash cannot merge"
+  assert_contains "$_CAPTURED" "Last gh error: Squash merge is unavailable" "should report why squash could not proceed"
+  assert_eq "$(printf '%s\n' "$_CAPTURED" | grep -c '^merge attempt:' || true)" "3" "should try only the three squash tiers"
+  local args='merge attempt: pr merge 1 --repo o/r --squash'
+  assert_contains "$_CAPTURED" "$args --subject" "plain tier should use squash"
+  assert_contains "$_CAPTURED" "$args --admin --subject" "admin tier should use squash"
+  assert_contains "$_CAPTURED" "$args --auto --subject" "auto tier should use squash"
+}
+
+test_explicit_squash_does_not_bypass_ci() {
+  capture _run_explicit_squash "required 0 1"
+  assert_eq "$_CAPTURED_EXIT" "5" "should stop at a failing CI gate"
+  assert_not_contains "$_CAPTURED" "merge attempt:" "should not call gh pr merge with failing CI"
+}
+
 test_method_invalid_value_rejected() {
   make_test_repo >/dev/null
   add_test_remote "origin" >/dev/null
