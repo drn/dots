@@ -77,7 +77,7 @@ export default function (pi: ExtensionAPI) {
 		name: "workflow",
 		label: "Workflow",
 		description: "Run a bounded JavaScript workflow with phased, parallel, model-selectable coding agents. Only for explicit workflow requests, not incidental mentions.",
-		promptGuidelines: ["Invoke workflow when a user starts with `Workflow:`, `Dynamic workflows:`, `Model tiered:`, or explicitly says to run/use a workflow. A bare trigger should use the established task or ask what to run, not ask for launch approval."],
+		promptGuidelines: ["Invoke workflow when a user starts with `Workflow:`, `Dynamic workflows:`, `Model tiered:`, or directly asks to run a workflow (e.g. 'run via dynamic workflows'). A bare trigger should use the established task or ask what to run, not ask for launch approval."],
 		exposure: "model-only",
 		executionMode: "sequential",
 		reachesTools: () => [...readTools, ...writeTools],
@@ -87,7 +87,7 @@ export default function (pi: ExtensionAPI) {
 			args: Type.Optional(Type.Unknown()),
 		}, { additionalProperties: false }),
 		async execute(_id, { title, script, args }, parentSignal, update, ctx) {
-			if (!authorized || closed) return result("Workflow requires a direct user request, such as `Workflow: <task>`.", true);
+			if (!authorized || closed) return result("Workflow requires a direct user request, such as `Run via dynamic workflows to <task>`.", true);
 			if (current) return result("A workflow is already active in this session.", true);
 			if (!title.trim()) return result("Workflow needs a nonblank title.", true);
 			const signal = parentSignal ?? new AbortController().signal;

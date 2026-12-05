@@ -147,7 +147,7 @@ Run `dots install agents` to symlink them to `~/.claude/agents/`.
 
 `dots install agents` links explicitly listed extensions from `pi/agent/extensions/` into `~/.pi/agent/extensions/` (or `$PI_CODING_AGENT_DIR/extensions/`). It does not run `pi install`, download extension code, or replace existing extensions. Restart Pi or use `/reload` to load the links.
 
-The `workflow` tool runs a JavaScript orchestration script in Pi’s QuickJS sandbox. Its agents can discover work, run tasks in parallel, and branch on structured results. Try **“Workflow: discover the packages that need migrating, then migrate and test them”** or **“Model tiered: implement and review this change”** to let Pi choose a model per task from the current session’s model scope. There is no workflow launch dialog.
+The `workflow` tool runs a JavaScript orchestration script in Pi’s QuickJS sandbox. Its agents can discover work, run tasks in parallel, and branch on structured results. Try **“Run via dynamic workflows to discover the packages that need migrating, then migrate and test them”** or **“Model tiered: implement and review this change”** to let Pi choose a model per task from the current session’s model scope. There is no workflow launch dialog.
 
 Use `/workflows` in interactive Pi to browse the current session’s runs, phases, and agent details. Press `p` to pause or unpause new dispatch, and `x` to stop a run. Workflow scripts cannot directly access files or the shell; agents can use the parent’s enabled coding tools, subject to the parent’s tool hooks. Agents with write assignments work in the shared checkout, and stopping does not undo edits.
 
