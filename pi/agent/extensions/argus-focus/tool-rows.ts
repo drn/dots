@@ -1,14 +1,14 @@
 import type { ExtensionAPI, Theme, ToolRenderers, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
 import { type Component, type TuiMouseEvent, truncateToWidth } from "@earendil-works/pi-tui";
+import { codemodeLabel, type ToolResultView } from "./codemode-row.ts";
 
-const tools = new Set(["read", "grep", "find", "ls", "bash", "edit", "write"]);
+const tools = new Set(["read", "grep", "find", "ls", "bash", "edit", "write", "codemode"]);
 const editDetailKeys = new Set(["diff", "patch", "firstChangedLine"]);
 const noLines: string[] = [];
 
 type RenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
-type Result = { content: readonly { type: string; text?: string }[]; details?: unknown };
 
-function supportsSummary(name: string, result: Result): boolean {
+function supportsSummary(name: string, result: ToolResultView): boolean {
 	const [block] = result.content;
 	if (result.content.length !== 1 || block?.type !== "text" || typeof block.text !== "string") return false;
 	if (name === "edit") {
@@ -26,7 +26,9 @@ function hasInlineNotice(name: string, text: string): boolean {
 	return name === "read" && /\n\n\[\d+ more lines in file\. Use offset=\d+ to continue\.\]$/.test(text.slice(-128));
 }
 
-function summaryLabel(name: string, input: unknown): string | undefined {
+function summaryLabel(name: string, result: ToolResultView, input: unknown): string | undefined {
+	if (name === "codemode") return codemodeLabel(result);
+	if (!supportsSummary(name, result)) return;
 	const args = input && typeof input === "object" ? input as Record<string, unknown> : undefined;
 	let target = args?.file_path ?? args?.path;
 	if (name === "grep" || name === "find") target = args?.pattern;
@@ -107,7 +109,7 @@ function wrapTool(name: string, native: NativeRenderers, rows: WeakMap<object, T
 			const component = native.renderResult(result, options, theme, nativeContext(ctx));
 			if (!row) return component;
 			const collapsedSuccess = !options.expanded && !options.isPartial && !ctx.isError;
-			row.label = collapsedSuccess && supportsSummary(name, result) ? summaryLabel(name, ctx.args) : undefined;
+			row.label = collapsedSuccess ? summaryLabel(name, result, ctx.args) : undefined;
 			// Suppress the result only if the call actually drew a summary first.
 			// HTML export renders the call before it supplies the result, so it stays native.
 			return new ToolSlot(component, () => row.compactShown ? noLines : undefined);
