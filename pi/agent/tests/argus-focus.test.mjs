@@ -118,6 +118,20 @@ test("retains native rendering for partial, failed, warning, truncated, image an
 	}
 });
 
+test("an existing compact row shows native notices if its result changes", async (t) => {
+	const { base, row } = await start(t);
+	const args = { pattern: "query" };
+	const focus = row("grep", args);
+	focus.updateResult(tool("fixture.txt:1: query"));
+	assert.deepEqual(plain(focus.render(80)), ["grep · query"]);
+
+	const native = row("grep", args, base("grep"));
+	const limited = tool("fixture.txt:1: query\n\n[1 matches limit reached]", { matchLimitReached: 1 });
+	for (const component of [focus, native]) component.updateResult(limited);
+	assert.match(plain(native.render(80)).join("\n"), /matches limit reached/);
+	assert.deepEqual(focus.render(80), native.render(80));
+});
+
 test("collapses supported rows but preserves native expansion for output and diffs", async (t) => {
 	const { cwd, base, row } = await start(t);
 	await writeFile(join(cwd, "fixture.txt"), "first\nsecond\n");
