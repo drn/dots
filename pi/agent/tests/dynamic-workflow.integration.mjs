@@ -43,7 +43,7 @@ function fixtureHandler(requests, hold) {
 		if (last.role === "user" && input.includes("model tiered:")) {
 			return send(call("workflow", { title: "fixture", script }, "workflow-fixture"), "tool_calls");
 		}
-		if (last.role === "user" && input.includes("Workflow: verify isolation")) {
+		if (last.role === "user" && input.includes("Run via dynamic workflows to verify isolation")) {
 			const isolate = `
 if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined' || Object.keys(tools).length) throw Error('host access');
 try { await agent('must not run', { model: 'fixture/missing' }); }
@@ -162,7 +162,7 @@ test("real Pi SDK runs a tiered script, validates discovery, and routes writes t
 
 	const confirm = t.mock.fn(() => assert.fail("Workflow must not ask for approval"));
 	const tui = await createParent(t, dir, server, writes, { mode: "tui", uiContext: { confirm, setStatus() {} } });
-	await tui.prompt("Workflow: verify isolation");
+	await tui.prompt("Run via dynamic workflows to verify isolation");
 	assert.equal(confirm.mock.callCount(), 0);
 	const isolation = toolResult(tui, "workflow-isolation");
 	assert.equal(isolation.isError, false);
