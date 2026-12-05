@@ -23,6 +23,7 @@ test("recognizes explicit workflow and tiered invocations without matching quest
 	for (const prompt of [
 		"workflow", "Dynamic Workflows: check docs", "Please use a workflow to map this", "Run the workflow for these files",
 		"run via dynamic workflows", "Please run via dynamic workflows to verify the fix", "Run via dynamic workflows: verify the fix",
+		"Run via dynamic workflows. Verify the fix.",
 	]) {
 		assert.equal(workflowIntent(prompt), "workflow", prompt);
 	}
