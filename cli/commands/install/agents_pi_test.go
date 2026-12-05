@@ -27,7 +27,7 @@ func TestInstallPiExtensions(t *testing.T) {
 				t.Setenv("PI_CODING_AGENT_DIR", "~/pi-override")
 			}
 			root := filepath.Join(dots, "pi", "agent", "extensions")
-			names := []string{"dynamic-workflows", "native-subagents"}
+			names := []string{"argus-focus", "dynamic-workflows", "native-subagents"}
 			for _, extension := range names {
 				source := filepath.Join(root, extension)
 				if err := os.MkdirAll(source, 0755); err != nil {
@@ -81,7 +81,7 @@ func TestLinkPiExtensionRefusesConflict(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(source, "index.ts"), nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	dest := filepath.Join(t.TempDir(), "dynamic-workflows")
+	dest := filepath.Join(t.TempDir(), "argus-focus")
 	if err := os.Symlink("missing-local-extension", dest); err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import test from "node:test";
+
+assert.ok(process.env.PI_SDK_ENTRY, "set PI_SDK_ENTRY to the installed Pi SDK dist/index.js");
+const sdk = pathToFileURL(process.env.PI_SDK_ENTRY);
+const pi = await import(sdk);
+// Run the actual Pi 1.8 tool component, including its native renderer cache and expand behavior.
+const { ToolExecutionComponent } = await import(new URL("modes/interactive/components/tool-execution.js", sdk));
+const { initTheme, theme } = await import(new URL("modes/interactive/theme/theme.js", sdk));
+const { createToolHtmlRenderer } = await import(new URL("core/export-html/tool-renderer.js", sdk));
+initTheme("dark", false);
+const plain = (lines) => lines.map((line) => line.replace(/\u001b\[[\d;]*m/g, "").trim()).filter(Boolean);
+const tool = (text, details) => ({ content: [{ type: "text", text }], details });
+const extension = fileURLToPath(new URL("../extensions/argus-focus/", import.meta.url));
+
+async function start(t, { task = "fixture", mode = "tui", customTools, reason = "startup" } = {}) {
+	const originalTask = process.env.ARGUS_TASK_ID;
+	if (task === null) delete process.env.ARGUS_TASK_ID;
+	else process.env.ARGUS_TASK_ID = task;
+	t.after(() => {
+		if (originalTask === undefined) delete process.env.ARGUS_TASK_ID;
+		else process.env.ARGUS_TASK_ID = originalTask;
+	});
+	const cwd = await mkdtemp(join(tmpdir(), "argus-focus-"));
+	t.after(() => rm(cwd, { recursive: true, force: true }));
+	const agentDir = join(cwd, "agent");
+	await mkdir(join(agentDir, "extensions"), { recursive: true });
+	await symlink(extension, join(agentDir, "extensions", "argus-focus"), "dir");
+	const settingsManager = pi.SettingsManager.inMemory();
+	const resourceLoader = new pi.DefaultResourceLoader({
+		cwd, agentDir, settingsManager, noSkills: true, noPromptTemplates: true, noContextFiles: true,
+	});
+	await resourceLoader.reload();
+	assert.deepEqual(resourceLoader.getExtensions().errors, []);
+	const { session } = await pi.createAgentSession({
+		cwd, agentDir, resourceLoader, settingsManager, customTools,
+		sessionManager: pi.SessionManager.inMemory(cwd), sessionStartEvent: { type: "session_start", reason },
+	});
+	t.after(() => session.dispose());
+	const ui = { theme, setHeader: t.mock.fn(), setWorkingIndicator: t.mock.fn(), notify: t.mock.fn(), requestRender() {} };
+	await session.bindExtensions({ uiContext: ui, mode });
+	const base = (name) => session.getToolDefinition(name);
+	const renderer = (name) => session.extensionRunner.resolveToolRenderers(name, () => base(name));
+	const command = () => session.extensionRunner.getCommand("argus-focus");
+	const toggle = async (args) => command().handler(args, { mode, hasUI: true, ui });
+	const row = (name, args, renderers = renderer(name)) => new ToolExecutionComponent(name, `${name}-fixture`, args, {}, renderers, ui, cwd);
+	return { cwd, session, ui, base, renderer, command, toggle, row };
+}
+
+test("does not register presentation or commands outside marked TUI sessions", async (t) => {
+	for (const options of [{ task: null }, { task: "  " }, { mode: "rpc" }, { mode: "print" }, { mode: "json" }]) {
+		await t.test(JSON.stringify(options), async (child) => {
+			const { ui, command, renderer, base } = await start(child, options);
+			assert.equal(ui.setHeader.mock.callCount(), 0);
+			assert.equal(ui.setWorkingIndicator.mock.callCount(), 0);
+			assert.equal(command(), undefined);
+			assert.equal(renderer("read"), base("read"));
+		});
+	}
+});
+
+test("compacts a completed read and restores the existing row without rerunning the tool", async (t) => {
+	const { cwd, session, ui, base, toggle, row } = await start(t, { reason: "resume" });
+	assert.deepEqual(ui.setHeader.mock.calls[0].arguments[0]().render(60), []);
+	assert.equal(ui.setWorkingIndicator.mock.calls[0].arguments[0].frames.length, 1);
+	const args = { path: "long-東京-😀-fixture.txt" };
+	await writeFile(join(cwd, args.path), "CONTENTS\nsecond line\n");
+	const result = await base("read").execute("read-fixture", args, undefined, undefined, {});
+	session.sessionManager.appendMessage({ ...result, role: "toolResult", toolCallId: "read-fixture", toolName: "read", isError: false, timestamp: 1 });
+	const entries = structuredClone(session.sessionManager.getEntries());
+	const context = structuredClone(session.sessionManager.buildSessionContext());
+	assert.equal(context.messages.at(-1)?.content[0].text, "CONTENTS\nsecond line\n");
+	const native = row("read", args, base("read"));
+	const focus = row("read", args);
+	for (const component of [native, focus]) component.updateResult(result);
+	// Stock read already hides contents when collapsed; its caption is still different.
+	assert.deepEqual(plain(focus.render(80)), [`read · ${args.path}`]);
+	assert.equal(plain(focus.render(12)).length, 1);
+	assert.deepEqual(plain(focus.render(80)), [`read · ${args.path}`]);
+	for (const component of [native, focus]) component.setExpanded(true);
+	assert.deepEqual(focus.render(80), native.render(80));
+	assert.ok(plain(focus.render(80)).includes("CONTENTS"));
+	for (const component of [native, focus]) component.setExpanded(false);
+	await toggle("off");
+	assert.equal(ui.setHeader.mock.calls.at(-1).arguments[0], undefined);
+	assert.equal(ui.setWorkingIndicator.mock.calls.at(-1).arguments[0], undefined);
+	assert.deepEqual(focus.render(80), native.render(80));
+	await toggle("status");
+	assert.equal(ui.notify.mock.calls.at(-1).arguments[0], "Argus focus: off");
+	await toggle("on");
+	assert.deepEqual(plain(focus.render(80)), [`read · ${args.path}`]);
+	assert.equal(await readFile(join(cwd, args.path), "utf8"), "CONTENTS\nsecond line\n");
+	assert.deepEqual(session.sessionManager.getEntries(), entries);
+	assert.deepEqual(session.sessionManager.buildSessionContext(), context);
+});
+
+test("retains native rendering for partial, failed, warning, truncated, image and shell output", async (t) => {
+	const { base, row } = await start(t);
+	const cases = [
+		["read", { path: "fixture" }, tool("partial"), true],
+		["read", { path: "fixture" }, { ...tool("permission denied"), isError: true }],
+		["read", { path: "fixture" }, tool("placeholder", { imageUnsupportedByModel: "fixture" })],
+		["read", { path: "fixture" }, { content: [{ type: "image", data: "", mimeType: "image/png" }] }],
+		["read", { path: "fixture" }, tool("first\n\n[2 more lines in file. Use offset=2 to continue.]")],
+		["ls", { path: "." }, tool("first\n\n[1 entries limit reached]", { entryLimitReached: 1 })],
+		["bash", { command: "fixture" }, tool("warning: diagnostic with a zero exit status")],
+		["bash", { command: "fixture" }, { ...tool("Command aborted"), isError: true }],
+	];
+	for (const [name, args, result, partial] of cases) {
+		const native = row(name, args, base(name));
+		const focus = row(name, args);
+		for (const component of [native, focus]) component.updateResult(result, partial);
+		assert.deepEqual(focus.render(80), native.render(80), `${name} must stay native for ${result.content[0].text}`);
+	}
+});
+
+test("collapses supported rows but preserves native expansion for output and diffs", async (t) => {
+	const { cwd, base, row } = await start(t);
+	await writeFile(join(cwd, "fixture.txt"), "first\nsecond\n");
+	const editArgs = { path: "fixture.txt", edits: [{ oldText: "second", newText: "changed" }] };
+	const edit = await base("edit").execute("edit-fixture", editArgs, undefined, undefined, {});
+	const cases = [
+		["grep", { pattern: "first" }, tool("fixture.txt:1: first"), "first"],
+		["find", { pattern: "*.txt" }, tool("fixture.txt"), "*.txt"],
+		["ls", {}, tool("fixture.txt"), "."],
+		["bash", { command: ":" }, tool("(no output)"), ":"],
+		["write", { path: "fixture.txt", content: "new file body\nmore lines" }, tool("Successfully wrote fixture.txt"), "fixture.txt"],
+		["edit", editArgs, edit, "fixture.txt"],
+	];
+	for (const [name, args, result, label] of cases) {
+		const native = row(name, args, base(name));
+		const focus = row(name, args);
+		for (const component of [native, focus]) component.updateResult(result);
+		assert.deepEqual(plain(focus.render(80)), [`${name} · ${label}`]);
+		for (const component of [native, focus]) component.setExpanded(true);
+		assert.deepEqual(focus.render(80), native.render(80), `expanded ${name} must match stock Pi`);
+	}
+	assert.equal(await readFile(join(cwd, "fixture.txt"), "utf8"), "first\nchanged\n");
+});
+
+test("reload decorates existing rows rendered before the new session_start", async (t) => {
+	const { session, row, toggle } = await start(t);
+	const args = { path: "reloaded.txt" };
+	await toggle("off");
+	let existing;
+	await session.reload({ beforeSessionStart() {
+		existing = row("read", args);
+		existing.updateResult(tool("complete"));
+		assert.deepEqual(plain(existing.render(80)), ["read reloaded.txt"]);
+	} });
+	assert.deepEqual(plain(existing.render(80)), ["read · reloaded.txt"]);
+	await toggle("off");
+	assert.deepEqual(plain(existing.render(80)), ["read reloaded.txt"]);
+});
+
+test("does not change native HTML export of a compacted search tool", async (t) => {
+	const { cwd, base, renderer } = await start(t);
+	const runExport = (getToolRenderers) => {
+		const html = createToolHtmlRenderer({ cwd, theme, getToolRenderers });
+		return [html.renderCall("grep-1", "grep", { pattern: "query" }),
+			html.renderResult("grep-1", "grep", tool("fixture.txt:1: query").content, undefined, false)];
+	};
+	const native = runExport(base);
+	assert.match(native[1].expanded, /fixture\.txt/);
+	assert.deepEqual(runExport(renderer), native);
+});
+
+test("leaves a custom replacement for a built-in untouched", async (t) => {
+	const read = pi.createReadToolDefinition(process.cwd());
+	const { base, renderer } = await start(t, { customTools: [read] });
+	assert.equal(renderer("read"), base("read"));
+});
