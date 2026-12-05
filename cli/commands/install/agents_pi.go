@@ -19,7 +19,7 @@ func installPiExtensions() {
 
 	// Do not auto-discover executable files in the checkout. Add each reviewed
 	// extension to this list explicitly.
-	for _, name := range []string{"dynamic-workflows", "native-subagents"} {
+	for _, name := range []string{"argus-focus", "dynamic-workflows", "native-subagents"} {
 		source := path.FromDots("pi/agent/extensions/%s", name)
 		if err := linkPiExtension(source, filepath.Join(dest, name)); err != nil {
 			log.Warning("Failed to install Pi extension %s: %s", name, err)
