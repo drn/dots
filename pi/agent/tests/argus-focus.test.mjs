@@ -17,7 +17,7 @@ const plain = (lines) => lines.map((line) => line.replace(/\u001b\[[\d;]*m/g, ""
 const tool = (text, details) => ({ content: [{ type: "text", text }], details });
 const extension = fileURLToPath(new URL("../extensions/argus-focus/", import.meta.url));
 
-async function start(t, { task = "fixture", mode = "tui", customTools, reason = "startup" } = {}) {
+async function start(t, { task = "fixture", mode = "tui", customTools, reason = "startup", codemode = false } = {}) {
 	const originalTask = process.env.ARGUS_TASK_ID;
 	if (task === null) delete process.env.ARGUS_TASK_ID;
 	else process.env.ARGUS_TASK_ID = task;
@@ -33,6 +33,7 @@ async function start(t, { task = "fixture", mode = "tui", customTools, reason = 
 	const settingsManager = pi.SettingsManager.inMemory();
 	const resourceLoader = new pi.DefaultResourceLoader({
 		cwd, agentDir, settingsManager, noSkills: true, noPromptTemplates: true, noContextFiles: true,
+		extensionFactories: codemode ? [{ name: "codemode", builtin: codemode === true, factory: pi.createCodemodeExtension({ models: false }) }] : [],
 	});
 	await resourceLoader.reload();
 	assert.deepEqual(resourceLoader.getExtensions().errors, []);
@@ -181,6 +182,83 @@ test("does not change native HTML export of a compacted search tool", async (t) 
 	const native = runExport(base);
 	assert.match(native[1].expanded, /fixture\.txt/);
 	assert.deepEqual(runExport(renderer), native);
+});
+
+const codemodeHeader = "Script completed\nWall time 0.0 seconds\nOutput:\n";
+const nestedCall = { id: "fixture/1", name: "read", args: '{"path":"fixture.txt"}', status: "ok" };
+const codeResult = (output, details = { calls: [nestedCall] }) => ({
+	content: [{ type: "text", text: codemodeHeader }, ...output], details,
+});
+
+test("compacts real Pi Codemode output and restores the script and output in place", async (t) => {
+	const { cwd, base, renderer, row, toggle, session } = await start(t, { codemode: true, reason: "resume" });
+	assert.equal(session.getAllTools().find(({ name }) => name === "codemode").sourceInfo.path, "builtin:codemode");
+	const args = { code: 'const value = "fixture detail";\ntext(value);' };
+	const result = await base("codemode").execute("codemode-fixture", args);
+	assert.equal(result.content[0].text.split("\n")[0], "Script completed");
+	assert.deepEqual(result.details.calls, []);
+	const native = row("codemode", args, base("codemode"));
+	const focus = row("codemode", args);
+	for (const component of [native, focus]) component.updateResult(result);
+	assert.ok(plain(native.render(80)).length > 1);
+	assert.deepEqual(plain(focus.render(80)), ["codemode · 0 calls"]);
+	for (const component of [native, focus]) component.setExpanded(true);
+	assert.deepEqual(focus.render(80), native.render(80));
+	assert.ok(plain(focus.render(80)).includes("fixture detail"));
+	for (const component of [native, focus]) component.setExpanded(false);
+	await toggle("off");
+	assert.deepEqual(focus.render(80), native.render(80));
+	await toggle("on");
+	assert.deepEqual(plain(focus.render(80)), ["codemode · 0 calls"]);
+	const exportRow = (getToolRenderers) => {
+		const html = createToolHtmlRenderer({ cwd, theme, getToolRenderers });
+		const call = html.renderCall("codemode-fixture", "codemode", args);
+		return [call, html.renderResult("codemode-fixture", "codemode", result.content, result.details, false)];
+	};
+	const stock = exportRow(base);
+	assert.match(stock[1].expanded, /fixture detail/);
+	assert.deepEqual(exportRow(renderer), stock);
+});
+
+test("summarizes nested Codemode calls only when no output needs attention", async (t) => {
+	const { base, row } = await start(t, { codemode: true });
+	const args = { code: "text(await tools.read({ path: 'fixture.txt' }));" };
+	const native = row("codemode", args, base("codemode"));
+	const focus = row("codemode", args);
+	const output = [{ type: "text", text: "fixture contents" }];
+	focus.updateResult(codeResult(output));
+	assert.deepEqual(plain(focus.render(80)), ["codemode · 1 call"]);
+	focus.updateResult(codeResult(output, { calls: [nestedCall, { ...nestedCall, id: "fixture/2" }] }));
+	assert.deepEqual(plain(focus.render(80)), ["codemode · 2 calls"]);
+	const cases = [
+		[codeResult(output), true],
+		[{ ...codeResult(output), isError: true }],
+		...["error", "cancelled", "running"].map((status) => [codeResult(output, { calls: [{ ...nestedCall, status }] })]),
+		[codeResult(output, { calls: [nestedCall], fullOutputPath: "/tmp/full" })],
+		[codeResult([{ type: "text", text: "Warning: truncated output" }])],
+		[codeResult([{ type: "text", text: "output\n\u001b[33mWARN: a diagnostic\u001b[0m" }])],
+		[codeResult([{ type: "text", text: "[Image saved to /tmp/image.png (png)]" }])],
+		[codeResult([{ type: "image", data: "", mimeType: "image/png" }])],
+		[codeResult(output, {})],
+		[codeResult(output, { calls: [nestedCall], futureNotice: true })],
+		[tool("old result format", { calls: [nestedCall] })],
+	];
+	for (const [result, partial] of cases) {
+		for (const component of [native, focus]) component.updateResult(result, partial);
+		assert.deepEqual(focus.render(80), native.render(80), JSON.stringify(result));
+	}
+});
+
+test("keeps native Codemode output outside the marked TUI and for a same-name inline tool", async (t) => {
+	for (const options of [{ codemode: true, mode: "rpc" }, { codemode: "inline" }]) {
+		await t.test(JSON.stringify(options), async (child) => {
+			const { base, renderer, row } = await start(child, options);
+			assert.equal(renderer("codemode"), base("codemode"));
+			const native = row("codemode", { code: 'text("native fixture")' });
+			native.updateResult(codeResult([{ type: "text", text: "native fixture" }]));
+			assert.ok(plain(native.render(80)).includes("native fixture"));
+		});
+	}
 });
 
 test("leaves a custom replacement for a built-in untouched", async (t) => {
