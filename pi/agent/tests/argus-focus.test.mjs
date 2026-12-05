@@ -33,7 +33,7 @@ async function start(t, { task = "fixture", mode = "tui", customTools, reason = 
 	const settingsManager = pi.SettingsManager.inMemory();
 	const resourceLoader = new pi.DefaultResourceLoader({
 		cwd, agentDir, settingsManager, noSkills: true, noPromptTemplates: true, noContextFiles: true,
-		extensionFactories: codemode ? [{ name: "codemode", builtin: true, factory: pi.createCodemodeExtension({ models: false }) }] : [],
+		extensionFactories: codemode ? [{ name: "codemode", builtin: codemode === true, factory: pi.createCodemodeExtension({ models: false }) }] : [],
 	});
 	await resourceLoader.reload();
 	assert.deepEqual(resourceLoader.getExtensions().errors, []);
@@ -228,6 +228,8 @@ test("summarizes nested Codemode calls only when no output needs attention", asy
 	const output = [{ type: "text", text: "fixture contents" }];
 	focus.updateResult(codeResult(output));
 	assert.deepEqual(plain(focus.render(80)), ["codemode · 1 call"]);
+	focus.updateResult(codeResult(output, { calls: [nestedCall, { ...nestedCall, id: "fixture/2" }] }));
+	assert.deepEqual(plain(focus.render(80)), ["codemode · 2 calls"]);
 	const cases = [
 		[codeResult(output), true],
 		[{ ...codeResult(output), isError: true }],
@@ -238,11 +240,24 @@ test("summarizes nested Codemode calls only when no output needs attention", asy
 		[codeResult([{ type: "text", text: "[Image saved to /tmp/image.png (png)]" }])],
 		[codeResult([{ type: "image", data: "", mimeType: "image/png" }])],
 		[codeResult(output, {})],
+		[codeResult(output, { calls: [nestedCall], futureNotice: true })],
 		[tool("old result format", { calls: [nestedCall] })],
 	];
 	for (const [result, partial] of cases) {
 		for (const component of [native, focus]) component.updateResult(result, partial);
 		assert.deepEqual(focus.render(80), native.render(80), JSON.stringify(result));
+	}
+});
+
+test("keeps native Codemode output outside the marked TUI and for a same-name inline tool", async (t) => {
+	for (const options of [{ codemode: true, mode: "rpc" }, { codemode: "inline" }]) {
+		await t.test(JSON.stringify(options), async (child) => {
+			const { base, renderer, row } = await start(child, options);
+			assert.equal(renderer("codemode"), base("codemode"));
+			const native = row("codemode", { code: 'text("native fixture")' });
+			native.updateResult(codeResult([{ type: "text", text: "native fixture" }]));
+			assert.ok(plain(native.render(80)).includes("native fixture"));
+		});
 	}
 });
 
