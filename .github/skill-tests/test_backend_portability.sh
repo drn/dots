@@ -90,6 +90,22 @@ class BackendPortability(unittest.TestCase):
             with self.subTest(pattern=pattern):
                 self.assertIsNone(re.search(pattern, source, re.I))
 
+    def test_review_dispatch_does_not_pin_a_model(self):
+        source = (ROOT / 'agents/skills/review/SKILL.md').read_text()
+        self.assertNotRegex(source, r'(?im)\bmodel\s*[:=]\s*[\'\"`]?\w')
+        self.assertNotRegex(source, r'(?i)\bsubagent_type\s*=')
+        self.assertIn('choose a suitable supported model', source)
+        self.assertIn('omit the model override', source)
+
+    def test_self_review_does_not_clear_independent_review_gate(self):
+        review = (ROOT / 'agents/skills/review/SKILL.md').read_text()
+        land = (ROOT / 'agents/skills/land/SKILL.md').read_text()
+        phase_one = land.split('## Phase 1: Review', 1)[1].split('## Phase 2:', 1)[0]
+        self.assertIn('label the result **self-review**', review)
+        self.assertIn('FAIL: independent review unavailable', review)
+        self.assertIn('Let `/review` choose a reviewer and model', phase_one)
+        self.assertIn('stop before proceeding to merge', phase_one)
+
     def test_review_reference_exists(self):
         self.assertTrue((ROOT / 'agents/skills/dev/references/CODE_REVIEW.md').is_file())
 

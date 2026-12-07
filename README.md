@@ -78,12 +78,12 @@ Dots includes 70 reusable slash-command skills for AI coding agents, following t
 | `/test` | Intelligent test runner that targets changed code and identifies coverage gaps |
 | `/pr` | Open a PR, wait for CI, fix failures, address review comments |
 | `/address-comments` | Walk every unresolved review thread on a PR — triage, reply with rationale, fix if warranted, and resolve |
-| `/review` | Code review panel for current branch changes |
+| `/review` | Review current branch changes with an agent-selected model supported by the active harness; report self-review if delegation is unavailable |
 | `/deploy` | Deploy master to production with version tags |
 | `/deploy-audit` | Audit commits pending between a base branch and a deployed branch/tag for migration, config-wiring, flag, and schema risk, then open the GitHub compare diff |
 | `/deploy-validate` | Post-deploy health check across CI, rollout, error tracking, and monitoring, correlated against deploy timing to filter pre-existing noise |
 | `/merge` | Merge current branch to master via GitHub PR |
-| `/land [squash] [skip-improve]` | Review, fix, improve, and merge the current branch. Use `/land squash` to land the PR as one commit. |
+| `/land [squash] [skip-improve]` | Review, fix, improve, and merge the current branch. `/review` chooses the reviewer model. Use `/land squash` to land the PR as one commit. |
 | `/debug` | Multi-agent competing hypotheses debugging |
 | `/dev` | Iterative development, testing, and review with native agents or single-agent fallback in any harness |
 | `/orchestrate` | Dependency-aware builds with optional native delegation and model tiering; falls back to single-agent execution |
