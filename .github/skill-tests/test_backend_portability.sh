@@ -92,19 +92,28 @@ class BackendPortability(unittest.TestCase):
 
     def test_review_dispatch_does_not_pin_a_model(self):
         source = (ROOT / 'agents/skills/review/SKILL.md').read_text()
-        self.assertNotRegex(source, r'(?im)\bmodel\s*[:=]\s*[\'\"`]?\w')
-        self.assertNotRegex(source, r'(?i)\bsubagent_type\s*=')
+        for path, instructions in (
+            ('review', source),
+            ('land', (ROOT / 'agents/skills/land/SKILL.md').read_text()),
+        ):
+            with self.subTest(skill=path):
+                self.assertNotRegex(instructions, r'(?im)\bmodel\s*[:=]\s*[\'\"`]?\w')
+                self.assertNotRegex(instructions, r'(?i)\bsubagent_type\s*=')
+                self.assertNotRegex(instructions, r'(?i)\b(?:sonnet|opus|haiku)\b')
         self.assertIn('choose a suitable supported model', source)
-        self.assertIn('omit the model override', source)
+        self.assertIn('omit the model override and use the harness default', source)
+        self.assertIn('enforce read-only access through its permissions', source)
 
     def test_self_review_does_not_clear_independent_review_gate(self):
         review = (ROOT / 'agents/skills/review/SKILL.md').read_text()
         land = (ROOT / 'agents/skills/land/SKILL.md').read_text()
         phase_one = land.split('## Phase 1: Review', 1)[1].split('## Phase 2:', 1)[0]
-        self.assertIn('label the result **self-review**', review)
+        self.assertIn('apply the same briefing inline and label the result **self-review**', review)
         self.assertIn('FAIL: independent review unavailable', review)
+        self.assertIn('**Independent review:** {completed, or unavailable with reason}', review)
         self.assertIn('Let `/review` choose a reviewer and model', phase_one)
-        self.assertIn('stop before proceeding to merge', phase_one)
+        gate = 'When independent review is required, advance only if the current report confirms it completed.'
+        self.assertLess(phase_one.index(gate), phase_one.index('Review clean'))
 
     def test_review_reference_exists(self):
         self.assertTrue((ROOT / 'agents/skills/dev/references/CODE_REVIEW.md').is_file())

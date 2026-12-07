@@ -57,7 +57,7 @@ Read the full content of each changed file for context. The reviewer needs to se
 
 ### Step 3: Choose a Reviewer
 
-1. Inspect the active harness for a permitted native tool that can run one independent, read-only reviewer. When the tool supports model selection, choose a suitable supported model for the diff, honoring explicit user choices and applicable project model preferences. Use the project resolver when required. Do not assume a vendor or tool name.
+1. Inspect the active harness for a permitted native tool that can run one independent reviewer. Use a read-only tool or enforce read-only access through its permissions; a briefing instruction alone does not restrict access. When the tool supports model selection, choose a suitable supported model for the diff, honoring explicit user choices and applicable project model preferences. Use the project resolver when required. Do not assume a vendor or tool name.
 2. When explicit model selection is unavailable, omit the model override and use the harness default. If a requested or configured model is unavailable, disclose that and use a supported alternative or the default only if the applicable instructions permit it.
 3. Give the reviewer the briefing below, including any relevant plan expectations, and wait for its report. If no permitted independent reviewer can run or return a usable report, apply the same briefing inline and label the result **self-review**. If independent review is required by the user or project, mark the handoff **FAIL: independent review unavailable**; self-review does not satisfy that requirement.
 
@@ -123,6 +123,8 @@ Consolidate the findings, whether from an independent reviewer or self-review:
 # Code Review: {branch name}
 
 **Review source:** {independent reviewer and actual model if known, or self-review with reason}
+**Independent review:** {completed, or unavailable with reason}
+**Handoff:** {PASS if clean and all review requirements were met, otherwise FAIL with findings or unmet requirement}
 
 ## Summary
 {1-2 sentences: what the changes do and overall assessment}

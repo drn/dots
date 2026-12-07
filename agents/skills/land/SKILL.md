@@ -80,7 +80,7 @@ Print:
 
 ## Phase 1: Review
 
-Run the `/review` skill on the current branch changes. If there is no skill invocation tool, read and follow its instructions in this session. Let `/review` choose a reviewer and model supported by the active harness; do not pass a model override from `/land`. Wait for the full report before advancing. If required independent review could not be completed, stop before proceeding to merge and report the blocker, even if an inline self-review found no issues.
+Run the `/review` skill on the current branch changes. If there is no skill invocation tool, read and follow its instructions in this session. Let `/review` choose a reviewer and model supported by the active harness; do not pass a model override from `/land`. Wait for the full report before advancing. When independent review is required, advance only if the current report confirms it completed. A missing or ambiguous status or a self-review is not confirmation: stop before proceeding to merge and report the blocker, even if no issues were found.
 
 **Even if `/rereview` ran recently, still run `/review`.** The two skills use different prompts and surface different patterns: `/rereview` is depth-first with three independent reviewers and tends to catch security and regression risks; `/review` is breadth-first and tends to catch consistency and asymmetry issues that depth-first review misses. They are complementary, not redundant. Do not skip Phase 1 just because `/rereview` was clean. **Phase 2 acts on `/review`'s findings only** — any prior `/rereview` output is informational background, not a substitute for this phase's input.
 
