@@ -80,7 +80,7 @@ Print:
 
 ## Phase 1: Review
 
-Invoke the `/review` skill to analyze the current branch changes. Wait for the full report.
+Run the `/review` skill on the current branch changes. If there is no skill invocation tool, read and follow its instructions in this session. Let `/review` choose a reviewer and model supported by the active harness; do not pass a model override from `/land`. Wait for the full report before advancing. When independent review is required, advance only if the current report confirms it completed. A missing or ambiguous status or a self-review is not confirmation: stop before proceeding to merge and report the blocker, even if no issues were found.
 
 **Even if `/rereview` ran recently, still run `/review`.** The two skills use different prompts and surface different patterns: `/rereview` is depth-first with three independent reviewers and tends to catch security and regression risks; `/review` is breadth-first and tends to catch consistency and asymmetry issues that depth-first review misses. They are complementary, not redundant. Do not skip Phase 1 just because `/rereview` was clean. **Phase 2 acts on `/review`'s findings only** — any prior `/rereview` output is informational background, not a substitute for this phase's input.
 
@@ -192,6 +192,7 @@ If the checkout fails because another worktree owns the default branch, reuse `/
 
 - **No changes on branch:** Only after Phase 0 completes, if there are still no commits ahead of master and no uncommitted changes, stop immediately: "Nothing to land — no changes on this branch." Uncommitted changes on their own are NOT an abort condition — Phase 0 commits them.
 - **Tests fail after 3 fix attempts:** Stop and report: "Tests are failing after 3 fix attempts. Manual intervention needed."
+- **Required independent review unavailable:** Stop and report why the review requirement could not be met. Do not treat self-review as a substitute.
 - **Merge blocked by required review:** Report the PR URL and stop: "PR requires review approval before merging."
 
 ## Summary Format
@@ -204,7 +205,7 @@ After the pipeline completes (or aborts), print:
 | Phase | Status | Details |
 |-------|--------|---------|
 | Commit | {done/skipped} | {committed N files / working tree clean} |
-| Review | {done/skipped} | {N blocking, N warnings, N suggestions found} |
+| Review | {done/blocked/skipped} | {independent or self-review; N blocking, N warnings, N suggestions found, or blocker} |
 | Address Review | {done/skipped} | {N blocking fixed, N warnings fixed, N suggestions applied} |
 | Improve | {done/skipped} | {N improvements applied} |
 | Address Improvements | {done/skipped} | {N commits} |
