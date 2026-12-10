@@ -44,7 +44,8 @@ function workflowLabel(text: string, details: unknown): string | undefined {
 	if (!details || typeof details !== "object" || Object.keys(details).length) return;
 	const run: { status?: unknown; workflow?: unknown; outcome?: unknown; agents?: unknown } | null = JSON.parse(text);
 	if (run?.status !== "done" || !Number.isInteger(run.workflow) || !ordinaryWorkflowOutput(run.outcome)) return;
-	if (Array.isArray(run.agents) && run.agents.every((a) => a?.status === "done" && ordinaryWorkflowOutput(a.outcome))) {
+	// Workflow results expose the run preview and child statuses, not child previews.
+	if (Array.isArray(run.agents) && run.agents.every((a) => a?.status === "done")) {
 		return countLabel(run.agents.length);
 	}
 }

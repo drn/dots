@@ -7,9 +7,11 @@ export type ToolResultView = { content: readonly { type: string; text?: string }
 const completedHeader = /^Script completed\nWall time \d+(?:\.\d+)? seconds\nOutput:\n$/;
 // Failed spills and some image notices aren't represented in the result metadata.
 const outputNotice = /^\s*\[?(?:warn(?:ing)?|error|fatal)\b|^\s*\[(?:Image\b|Full output:|Could not save the full output:)|^\s*Note: models\.generateImages\(/im;
+const inlineNotice = /\b(?:warning|fatal|error):|\[(?:truncated|showing (?:last|lines))\b|\bCommand (?:aborted|exited|timed out)\b|\bTraceback \(most recent call last\):/i;
 
 export function hasOutputNotice(text: string): boolean {
-	return outputNotice.test(stripTerminalSequences(text));
+	const output = stripTerminalSequences(text);
+	return outputNotice.test(output) || inlineNotice.test(output);
 }
 
 export function codemodeLabel(result: ToolResultView): string | undefined {

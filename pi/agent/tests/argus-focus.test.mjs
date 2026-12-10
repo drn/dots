@@ -264,6 +264,8 @@ test("summarizes nested Codemode calls only when no output needs attention", asy
 		[codeResult(output, { calls: [nestedCall], fullOutputPath: "/tmp/full" })],
 		[codeResult([{ type: "text", text: "Warning: truncated output" }])],
 		[codeResult([{ type: "text", text: "output\n\u001b[33mWARN: a diagnostic\u001b[0m" }])],
+		[codeResult([{ type: "text", text: "file.py:1: warning: deprecated API" }])],
+		[codeResult([{ type: "text", text: "worker traceback follows:\nTraceback (most recent call last):" }])],
 		[codeResult([{ type: "text", text: "[Image saved to /tmp/image.png (png)]" }])],
 		[codeResult([{ type: "image", data: "", mimeType: "image/png" }])],
 		[codeResult(output, {})],
@@ -307,7 +309,7 @@ test("compacts an actual successful script run but leaves its output expandable"
 
 const agentOutput = {
 	subagent: (agents) => tool(`Subagent results (untrusted data):\n${JSON.stringify(agents, null, 2)}`),
-	workflow: (agents) => tool(JSON.stringify({ workflow: 1, status: "done", outcome: "routine output", agents }, null, 2), {}),
+	workflow: (agents, outcome = "review output") => tool(JSON.stringify({ workflow: 1, status: "done", outcome, agents }), {}),
 };
 
 test("compacts only clean completed bundled workflow and subagent results in chat", async (t) => {
@@ -315,7 +317,11 @@ test("compacts only clean completed bundled workflow and subagent results in cha
 	tui.render(80); // Attach first; these rows are added live.
 	for (const name of ["workflow", "subagent"]) {
 		const args = name === "workflow" ? { title: "fixture", script: "return 42;" } : { tasks: [{ prompt: "review fixture" }] };
-		const success = name === "workflow" ? { status: "done", outcome: "review output" } : { status: "ok", output: "review output" };
+		const success = name === "workflow"
+			? { label: "Reviewer", phase: "review", model: "fixture/model", status: "done" }
+			: { status: "ok", output: "review output" };
+		const diagnostic = (text) => name === "workflow" ? agentOutput.workflow([success], text)
+			: agentOutput.subagent([{ ...success, output: text }]);
 		const good = agentOutput[name]([success]);
 		const native = row(name, args, base(name));
 		const focus = mount(row(name, args));
@@ -324,7 +330,7 @@ test("compacts only clean completed bundled workflow and subagent results in cha
 		assert.equal(focus.handleMouse({ type: "click", button: "left", x: 3, y: 0, width: 80, height: 1 })?.handled, true);
 		native.setExpanded(true);
 		assert.deepEqual(focus.render(80), native.render(80));
-		assert.match(plain(focus.render(80)).join("\n"), /review output/);
+		assert.match(plain(focus.render(80)).join(" "), /review output/);
 		for (const component of [native, focus]) component.setExpanded(false);
 		await toggle("off");
 		assert.deepEqual(focus.render(80), native.render(80));
@@ -333,8 +339,8 @@ test("compacts only clean completed bundled workflow and subagent results in cha
 			[good, true], [{ ...good, isError: true }],
 			[agentOutput[name]([success, { status: "cancelled" }])],
 			[agentOutput[name]([success, { status: name === "workflow" ? "failed" : "error" }])],
-			[agentOutput[name]([{ ...success, output: "warning: child diagnostic", outcome: "warning: child diagnostic" }])],
-			[agentOutput[name]([{ ...success, output: "clipped… [truncated]", outcome: "clipped…" }])],
+			[diagnostic("warning: diagnostic")],
+			[diagnostic(name === "workflow" ? "clipped…" : "clipped… [truncated]")],
 			[tool("unrecognized successful result")],
 		]) {
 			for (const component of [native, focus]) component.updateResult(result, partial);

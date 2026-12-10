@@ -1,11 +1,10 @@
 import type { ExtensionAPI, Theme, ToolRenderers, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
-import { type Component, type TuiMouseEvent, stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
+import { type Component, type TuiMouseEvent, truncateToWidth } from "@earendil-works/pi-tui";
 import { codemodeLabel, hasOutputNotice, type ToolResultView } from "./codemode-row.ts";
 
 const tools = new Set(["read", "grep", "find", "ls", "bash", "edit", "write", "codemode"]);
 const editDetailKeys = new Set(["diff", "patch", "firstChangedLine"]);
 const noLines: string[] = [];
-const shellNotice = /\b(?:warning|fatal|error):|\[(?:truncated|showing (?:last|lines))\b|\b(?:Command (?:aborted|exited|timed out)|Traceback \(most recent call last\))\b/i;
 
 type RenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
@@ -21,7 +20,7 @@ function supportsSummary(name: string, result: ToolResultView): boolean {
 }
 
 function hasInlineNotice(name: string, text: string): boolean {
-	if (name === "bash") return hasOutputNotice(text) || shellNotice.test(stripTerminalSequences(text));
+	if (name === "bash") return hasOutputNotice(text);
 	// Read may report a caller-supplied limit without setting details.
 	return name === "read" && /\n\n\[\d+ more lines in file\. Use offset=\d+ to continue\.\]$/.test(text.slice(-128));
 }
