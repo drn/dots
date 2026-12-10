@@ -1,7 +1,8 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { TUI } from "@earendil-works/pi-tui";
+import { isBundledTool } from "./agent-rows.ts";
+import { attachChatLayout } from "./chat-layout.ts";
 import { compactToolRenderer } from "./tool-rows.ts";
-
-const emptyHeader = { render: () => [], invalidate() {} };
 
 export default function (pi: ExtensionAPI): void {
 	if (!process.env.ARGUS_TASK_ID?.trim()) return;
@@ -9,14 +10,35 @@ export default function (pi: ExtensionAPI): void {
 	let interactive: boolean | undefined;
 	let enabled = true;
 	let registeredCommand = false;
+	let tui: TUI | undefined;
+	let detachLayout: (() => void) | undefined;
+	const focused = () => interactive === true && enabled;
 	if (typeof pi.registerToolRenderer === "function") {
 		// On reload, Pi builds chat rows before session_start, then renders them after it.
-		const resolve = compactToolRenderer(pi, () => interactive === true && enabled);
+		const resolve = compactToolRenderer(pi, focused);
 		pi.registerToolRenderer((name, next) => interactive === false ? next() : resolve(name, next));
 	}
+	pi.registerMarkdownTransformer?.((markdown) => focused() && markdown.trim() ? "Thinking…" : markdown,
+		{ messageTypes: ["assistant-thinking"] });
+	pi.on("session_shutdown", () => {
+		interactive = false;
+		detachLayout?.();
+		detachLayout = undefined;
+		tui = undefined;
+	});
 	const isTui = (ctx: ExtensionContext) => ctx.mode === "tui" && ctx.hasUI;
 	const apply = (ctx: ExtensionContext) => {
-		if (typeof ctx.ui.setHeader === "function") ctx.ui.setHeader(enabled ? () => emptyHeader : undefined);
+		ctx.ui.setHeader?.(enabled ? (view, theme) => {
+			tui = view;
+			const header = {
+				render: () => {
+					detachLayout ??= attachChatLayout(view, header, theme, focused, (name) => isBundledTool(pi, name));
+					return [];
+				},
+				invalidate() {},
+			};
+			return header;
+		} : undefined);
 		if (typeof ctx.ui.setWorkingIndicator === "function") {
 			ctx.ui.setWorkingIndicator(enabled ? { frames: [ctx.ui.theme.fg("accent", "·")] } : undefined);
 		}
@@ -36,6 +58,7 @@ export default function (pi: ExtensionAPI): void {
 				if (action === "on" || action === "off") {
 					enabled = action === "on";
 					apply(commandCtx);
+					tui?.invalidate(); // Markdown caches its transformed render at each width.
 				} else if (action !== "status") {
 					commandCtx.ui.notify("Usage: /argus-focus on | off | status", "warning");
 					return;
