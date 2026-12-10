@@ -1,8 +1,11 @@
 package install
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
+	"math/big"
 	"os"
 
 	"github.com/drn/dots/cli/link"
@@ -32,6 +35,8 @@ func Agents() {
 
 	// Symlink global CLAUDE.md
 	link.Soft(path.FromDots("agents/AGENTS.md"), path.FromHome(".claude/CLAUDE.md"))
+
+	registerAutoCompactDefault()
 
 	// Register skill usage tracking hook
 	registerSkillTrackingHook()
@@ -82,8 +87,14 @@ func mutateSettings(mutate func(settings map[string]any) bool) bool {
 	}
 
 	var settings map[string]any
-	if err := json.Unmarshal(data, &settings); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber() // Preserve the precision of unrelated settings on write.
+	if err := decoder.Decode(&settings); err != nil {
 		log.Warning("Failed to parse settings: %s", err.Error())
+		return false
+	}
+	if settings == nil || decoder.Decode(new(any)) != io.EOF {
+		log.Warning("Failed to parse settings: expected a single JSON object")
 		return false
 	}
 
@@ -326,18 +337,12 @@ func registerStatusLine() {
 }
 
 // ensureScalarSetting sets settings[key] = value in ~/.claude/settings.json
-// unless the existing value already matches. Equality is judged by JSON
-// marshaling both sides, so equivalent numeric encodings (e.g. int 1095 vs.
-// a float64 1095 decoded from disk) count as matching and don't trigger a
-// rewrite.
+// unless the existing value already matches, including equivalent numeric
+// encodings such as 1095 and 1095.0.
 func ensureScalarSetting(key string, value any, successMsg string) {
 	changed := mutateSettings(func(settings map[string]any) bool {
-		if existing, ok := settings[key]; ok {
-			existingJSON, err1 := json.Marshal(existing)
-			valueJSON, err2 := json.Marshal(value)
-			if err1 == nil && err2 == nil && string(existingJSON) == string(valueJSON) {
-				return false // already set
-			}
+		if existing, ok := settings[key]; ok && scalarSettingsEqual(existing, value) {
+			return false
 		}
 
 		settings[key] = value
@@ -346,6 +351,38 @@ func ensureScalarSetting(key string, value any, successMsg string) {
 
 	if changed {
 		log.Success("%s", successMsg)
+	}
+}
+
+func scalarSettingsEqual(existing, value any) bool {
+	existingJSON, existingErr := json.Marshal(existing)
+	valueJSON, valueErr := json.Marshal(value)
+	if existingErr != nil || valueErr != nil {
+		return false
+	}
+	if bytes.Equal(existingJSON, valueJSON) {
+		return true
+	}
+	if _, isNumber := existing.(json.Number); !isNumber {
+		return false
+	}
+
+	current, currentOK := new(big.Rat).SetString(string(existingJSON))
+	desired, desiredOK := new(big.Rat).SetString(string(valueJSON))
+	return currentOK && desiredOK && current.Cmp(desired) == 0
+}
+
+// registerAutoCompactDefault disables automatic compaction only when unset.
+func registerAutoCompactDefault() {
+	const key = "autoCompactEnabled"
+	if mutateSettings(func(settings map[string]any) bool {
+		if _, exists := settings[key]; exists {
+			return false
+		}
+		settings[key] = false
+		return true
+	}) {
+		log.Success("Disabled Claude Code auto-compaction by default")
 	}
 }
 

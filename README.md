@@ -67,6 +67,8 @@ dots docker stop-all     # Stop all Docker containers
 | `osx` | macOS system preferences and defaults |
 | `pi` | pi.dev coding agent CLI + config (installs `pi` via `curl pi.dev/install.sh`, symlinks `pi/agent/models.json` → `~/.pi/agent/models.json`, and seeds `defaultProvider`/`defaultModel` for Ollama qwen3:32b in `~/.pi/agent/settings.json`; `auth.json` and `sessions/` stay local) |
 
+`dots install agents` defaults Claude Code's `autoCompactEnabled` to `false` in `~/.claude/settings.json` only if the key is missing. Existing preferences are preserved, and manual `/compact` remains available.
+
 In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot, and **Command+Shift+Z** triggers Siri.
 
 ## Agent Skills

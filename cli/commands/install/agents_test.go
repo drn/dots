@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/drn/dots/pkg/path"
 )
@@ -141,6 +142,104 @@ func TestRemoveSessionEndCaptureHook(t *testing.T) {
 	}
 }
 
+func TestAgents_AutoCompactDefault(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		want     any
+	}{
+		{"no settings file", nil, false},
+		{"missing key", map[string]any{"model": "opus"}, false},
+		{"explicit true", map[string]any{"autoCompactEnabled": true}, true},
+		{"explicit false", map[string]any{"autoCompactEnabled": false}, false},
+		{"explicit null", map[string]any{"autoCompactEnabled": nil}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settingsPath := setupClaudeHome(t)
+			t.Setenv("CODEX_HOME", t.TempDir())
+			t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+			if tc.settings != nil {
+				writeJSON(t, settingsPath, tc.settings)
+			}
+
+			Agents()
+
+			settings := readSettings(t, settingsPath)
+			if got, ok := settings["autoCompactEnabled"]; !ok || got != tc.want {
+				t.Errorf("autoCompactEnabled = %v (present: %t), want %v", got, ok, tc.want)
+			}
+			if want, ok := tc.settings["model"]; ok && settings["model"] != want {
+				t.Errorf("model = %v, want %v", settings["model"], want)
+			}
+		})
+	}
+}
+
+func TestRegisterAutoCompactDefault_DoesNotRewriteExistingSetting(t *testing.T) {
+	for _, value := range []string{"true", "false", "null"} {
+		t.Run(value, func(t *testing.T) {
+			settingsPath := setupClaudeHome(t)
+			original := `{"autoCompactEnabled": ` + value + `}`
+			if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+				t.Fatal(err)
+			}
+			old := time.Unix(1000000000, 0)
+			if err := os.Chtimes(settingsPath, old, old); err != nil {
+				t.Fatal(err)
+			}
+
+			registerAutoCompactDefault()
+
+			info, err := os.Stat(settingsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !info.ModTime().Equal(old) {
+				t.Error("existing settings file was rewritten")
+			}
+		})
+	}
+}
+
+func TestRegisterAutoCompactDefault_PreservesUnrelatedNumber(t *testing.T) {
+	settingsPath := setupClaudeHome(t)
+	const original = `{"other": 9007199254740993}`
+	if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	registerAutoCompactDefault()
+
+	got, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), `"other": 9007199254740993`) {
+		t.Errorf("unrelated number was not preserved: %s", got)
+	}
+}
+
+func TestRegisterAutoCompactDefault_LeavesMalformedSettingsUntouched(t *testing.T) {
+	for _, original := range []string{`{} {}`, `null`} {
+		t.Run(original, func(t *testing.T) {
+			settingsPath := setupClaudeHome(t)
+			if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+				t.Fatal(err)
+			}
+
+			registerAutoCompactDefault()
+
+			got, err := os.ReadFile(settingsPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(got) != original {
+				t.Errorf("malformed settings were rewritten: %q", got)
+			}
+		})
+	}
+}
+
 func TestEnsureScalarSetting_SetsWhenAbsent(t *testing.T) {
 	settingsPath := setupClaudeHome(t)
 
@@ -164,9 +263,33 @@ func TestEnsureScalarSetting_OverwritesWhenDifferent(t *testing.T) {
 	}
 }
 
+func TestEnsureScalarSetting_OverwritesPreciselyDifferentNumber(t *testing.T) {
+	settingsPath := setupClaudeHome(t)
+	const original = `{"cleanupPeriodDays": 1095.0000000000000001}`
+	if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	ensureScalarSetting("cleanupPeriodDays", 1095, "set")
+
+	got, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "\"cleanupPeriodDays\": 1095\n") {
+		t.Errorf("expected cleanupPeriodDays to be overwritten: %s", got)
+	}
+}
+
 func TestEnsureScalarSetting_NoopWhenMatching(t *testing.T) {
 	settingsPath := setupClaudeHome(t)
-	writeJSON(t, settingsPath, map[string]any{"cleanupPeriodDays": 1095})
+	if err := os.WriteFile(settingsPath, []byte(`{"cleanupPeriodDays": 1095.0}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Unix(1000000000, 0)
+	if err := os.Chtimes(settingsPath, old, old); err != nil {
+		t.Fatal(err)
+	}
 
 	before, err := os.Stat(settingsPath)
 	if err != nil {
