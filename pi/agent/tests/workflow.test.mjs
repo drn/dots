@@ -19,20 +19,25 @@ function worker(run, task, started, gates) {
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-test("recognizes explicit workflow and tiered invocations without matching questions or quotes", () => {
+test("recognizes dynamic workflows anywhere and keeps short triggers explicit", () => {
 	for (const prompt of [
 		"workflow", "Dynamic Workflows: check docs", "Please use a workflow to map this", "Run the workflow for these files",
 		"run via dynamic workflows", "Please run via dynamic workflows to verify the fix", "Run via dynamic workflows: verify the fix",
-		"Run via dynamic workflows. Verify the fix.",
+		"Run via dynamic workflows. Verify the fix.", "add the remaining items using dynamic workflows",
+		"Use DYNAMIC WORKFLOWS after checking the diff.", "explain dynamic workflows", 'Use "dynamic workflows" here.',
+		"Can I run via dynamic workflows?", '"run via dynamic workflows"',
 	]) {
 		assert.equal(workflowIntent(prompt), "workflow", prompt);
 	}
-	for (const prompt of ["model tiered", "Model tiered: check the diff", "Run a model-tiered workflow to test"]) {
+	for (const prompt of [
+		"model tiered", "Model tiered: check the diff", "Run a model-tiered workflow to test",
+		"Model tiered: fix this with dynamic workflows", "Run a model-tiered dynamic workflow to test",
+	]) {
 		assert.equal(workflowIntent(prompt), "tiered", prompt);
 	}
 	for (const prompt of [
-		"What is a workflow?", "`workflow`: this is a quote", "workflowish", "explain dynamic workflows", "workflow examples?",
-		"Can I run via dynamic workflows?", '"run via dynamic workflows"', "run via dynamic workflows?", "approved",
+		"What is a workflow?", "`workflow`: this is a quote", "workflowish", "workflow examples?",
+		"Try biodynamic workflows", "Try dynamic workflows2", "approved",
 	]) {
 		assert.equal(workflowIntent(prompt), undefined, prompt);
 	}

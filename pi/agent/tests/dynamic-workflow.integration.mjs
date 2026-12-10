@@ -30,6 +30,7 @@ function call(name, args, id) {
 }
 
 const message = (body) => JSON.stringify(body.messages.findLast(({ role }) => role === "user")?.content);
+const keywordLaunch = "Verify workflow isolation using dynamic workflows";
 
 function fixtureHandler(requests, hold) {
 	return async (req, res) => {
@@ -43,8 +44,7 @@ function fixtureHandler(requests, hold) {
 		if (last.role === "user" && input.includes("model tiered:")) {
 			return send(call("workflow", { title: "fixture", script }, "workflow-fixture"), "tool_calls");
 		}
-		if (last.role === "user" && input.includes("run via dynamic workflows") &&
-			body.messages.some(({ role, content }) => role === "user" && JSON.stringify(content).includes("Verify workflow isolation"))) {
+		if (last.role === "user" && input.includes(keywordLaunch)) {
 			const isolate = `
 if (typeof process !== 'undefined' || typeof require !== 'undefined' || typeof fetch !== 'undefined' || Object.keys(tools).length) throw Error('host access');
 try { await agent('must not run', { model: 'fixture/missing' }); }
@@ -163,10 +163,9 @@ test("real Pi SDK runs a tiered script, validates discovery, and routes writes t
 
 	const confirm = t.mock.fn(() => assert.fail("Workflow must not ask for approval"));
 	const tui = await createParent(t, dir, server, writes, { mode: "tui", uiContext: { confirm, setStatus() {} } });
-	await tui.prompt("Verify workflow isolation");
-	await tui.prompt("run via dynamic workflows");
+	await tui.prompt(keywordLaunch);
 	assert.equal(confirm.mock.callCount(), 0);
-	const launchRequest = requests.find((body) => message(body).includes("run via dynamic workflows"));
+	const launchRequest = requests.find((body) => message(body).includes(keywordLaunch));
 	assert.match(JSON.stringify(launchRequest.messages.filter(({ role }) => role === "system")), /Do not ask for workflow launch confirmation/);
 	const isolation = toolResult(tui, "workflow-isolation");
 	assert.equal(isolation.isError, false);

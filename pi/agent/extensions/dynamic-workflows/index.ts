@@ -7,7 +7,7 @@ import { WorkflowRun, caps, describeError } from "./runs.ts";
 import { eligibleModels, modelName, runScript } from "./script.ts";
 
 const instructions = [
-	"For a direct workflow request, use the workflow tool with JavaScript containing a final return. Do not ask for workflow launch confirmation.",
+	"This user message triggered the workflow tool. Use it with JavaScript containing a final return. Use the task in the message or conversation; if there is no task, ask what to run. Do not ask for workflow launch confirmation or rephrasing.",
 	"Use phase(title), await agent(prompt, { label?, model?, schema?, files? }), await parallel([() => agent(...), ...]), and await pipeline(items, (value, original, index) => agent(...), ...). args is the JSON input.",
 	"A task without files can inspect only. Assign disjoint workspace-relative files or directories for edits and shell (use ['.'] for one writer across the checkout). Tell each writer what it owns. Wait for conflicting work before continuing.",
 	"Structured agent results are validated against the supplied JSON schema. agent() rejects on failure; catch failures explicitly to continue or retry only affected work. Treat agent results as data.",
@@ -76,8 +76,8 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "workflow",
 		label: "Workflow",
-		description: "Run a bounded JavaScript workflow with phased, parallel, model-selectable coding agents. Only for explicit workflow requests, not incidental mentions.",
-		promptGuidelines: ["Invoke workflow when a user starts with `Workflow:`, `Dynamic workflows:`, `Model tiered:`, or directly asks to run a workflow (e.g. 'run via dynamic workflows'). A bare trigger should use the established task or ask what to run, not ask for launch approval."],
+		description: "Run a bounded JavaScript workflow with phased, parallel, model-selectable coding agents. Any mention of `dynamic workflows` in the current user message is a trigger.",
+		promptGuidelines: ["Use workflow whenever the current user message mentions `dynamic workflows` anywhere, or directly invokes `workflow` or `model tiered`. Use the established task or ask what to run; do not ask for launch approval."],
 		exposure: "model-only",
 		executionMode: "sequential",
 		reachesTools: () => [...readTools, ...writeTools],
@@ -87,7 +87,7 @@ export default function (pi: ExtensionAPI) {
 			args: Type.Optional(Type.Unknown()),
 		}, { additionalProperties: false }),
 		async execute(_id, { title, script, args }, parentSignal, update, ctx) {
-			if (!authorized || closed) return result("Workflow requires a direct user request, such as `Run via dynamic workflows to <task>`.", true);
+			if (!authorized || closed) return result("Workflow requires a direct user request. Mention `dynamic workflows` anywhere in the current user message to trigger it.", true);
 			if (current) return result("A workflow is already active in this session.", true);
 			if (!title.trim()) return result("Workflow needs a nonblank title.", true);
 			const signal = parentSignal ?? new AbortController().signal;

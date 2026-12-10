@@ -248,7 +248,7 @@ The agents installer SHALL link the repo-managed native subagent extension using
 
 The checked-in Pi extension SHALL expose a `workflow` tool that executes bounded model-written scripts with `agent()`, `parallel()`, `pipeline()`, and `phase()`. Scripts SHALL be able to use earlier agent results to schedule later work, including consuming schema-validated structured results. Scripts SHALL NOT have direct shell, filesystem, network, module loading, or general Pi tool access.
 
-Direct user requests using the case-insensitive whole-word triggers `dynamic workflows`, `workflow`, or `model tiered` SHALL request this tool without a slash command or a workflow launch confirmation. Children SHALL run in fresh in-memory contexts in the calling checkout and may use the parent's enabled built-in coding tools subject to the parent's tool permission checks. Children SHALL NOT inherit custom tools, extensions, or recursive workflow dispatch. The coordinator SHALL keep concurrent writers on disjoint files and serialize overlapping work.
+A case-insensitive whole-phrase mention of `dynamic workflows` anywhere in the current direct user message SHALL request the `workflow` tool, regardless of sentence position, punctuation, or whether the phrase is quoted. The extension SHALL NOT require a specific opener, slash command, or workflow launch confirmation. When no executable task is available from the message or conversation, the coordinator SHALL ask what to run instead of launching agents. The short `workflow` and `model tiered` forms SHALL retain their explicit-invocation behavior; explicit `model tiered` takes precedence when both forms match. Children SHALL run in fresh in-memory contexts in the calling checkout and may use the parent's enabled built-in coding tools subject to the parent's tool permission checks. Children SHALL NOT inherit custom tools, extensions, or recursive workflow dispatch. The coordinator SHALL keep concurrent writers on disjoint files and serialize overlapping work.
 
 The tool SHALL support optional exact per-agent `provider/model-id` selections, with the calling model as the default. Tiered requests SHALL let the coordinator choose from available models within the session's scope based on task difficulty and known cost. The extension SHALL reject invalid explicit selections without substitution and report the model used for each agent.
 
@@ -259,9 +259,15 @@ Workflow executions SHALL remain attached to the launching tool call and return 
 - **THEN** the script can use structured discovery and test results to dispatch only the required work without another coordinator turn or launch dialog
 - **AND** workers can perform permitted edits and tests, while denied tool calls remain denied
 
-#### Scenario: Incidental keyword
-- **WHEN** the keywords appear only in a question about workflows, a quoted example, a file, or a tool result
-- **THEN** their presence alone does not trigger dispatch
+#### Scenario: Keyword anywhere in a user message
+- **WHEN** the user says `Add the remaining items using dynamic workflows` or otherwise mentions `dynamic workflows` in the current message
+- **THEN** the extension requests the workflow tool without requiring a rephrased message
+- **AND** if no task is available, the coordinator asks what to run, not whether it has permission to launch
+
+#### Scenario: Keyword outside the current user message
+- **WHEN** the phrase appears only in assistant messages, extension-generated input, prior turns, files, or tool results
+- **THEN** its presence alone does not trigger dispatch
+- **AND** a casual mention of the short word `workflow` does not activate the tool
 
 #### Scenario: Tiered workflow
 - **WHEN** the user requests `model tiered`
