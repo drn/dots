@@ -8,8 +8,9 @@ import test from "node:test";
 assert.ok(process.env.PI_SDK_ENTRY, "set PI_SDK_ENTRY to the installed Pi SDK dist/index.js");
 const sdk = pathToFileURL(process.env.PI_SDK_ENTRY);
 const pi = await import(sdk);
-// Run the actual Pi 1.8 tool component, including its native renderer cache and expand behavior.
-const { ToolExecutionComponent } = await import(new URL("modes/interactive/components/tool-execution.js", sdk));
+// Test Pi's real chat components, including native render caching and click-to-expand.
+const { AssistantMessageComponent, ToolExecutionComponent } = pi;
+const { Container, stripTerminalSequences } = await import(new URL("../node_modules/@earendil-works/pi-tui/dist/index.js", sdk));
 const { initTheme, theme } = await import(new URL("modes/interactive/theme/theme.js", sdk));
 const { createToolHtmlRenderer } = await import(new URL("core/export-html/tool-renderer.js", sdk));
 initTheme("dark", false);
@@ -17,7 +18,7 @@ const plain = (lines) => lines.map((line) => line.replace(/\u001b\[[\d;]*m/g, ""
 const tool = (text, details) => ({ content: [{ type: "text", text }], details });
 const extension = fileURLToPath(new URL("../extensions/argus-focus/", import.meta.url));
 
-async function start(t, { task = "fixture", mode = "tui", customTools, reason = "startup", codemode = false } = {}) {
+async function start(t, { task = "fixture", mode = "tui", customTools, reason = "startup", codemode = false, agents = false } = {}) {
 	const originalTask = process.env.ARGUS_TASK_ID;
 	if (task === null) delete process.env.ARGUS_TASK_ID;
 	else process.env.ARGUS_TASK_ID = task;
@@ -30,6 +31,9 @@ async function start(t, { task = "fixture", mode = "tui", customTools, reason = 
 	const agentDir = join(cwd, "agent");
 	await mkdir(join(agentDir, "extensions"), { recursive: true });
 	await symlink(extension, join(agentDir, "extensions", "argus-focus"), "dir");
+	if (agents) for (const name of ["native-subagents", "dynamic-workflows"]) {
+		await symlink(join(extension, "..", name), join(agentDir, "extensions", name), "dir");
+	}
 	const settingsManager = pi.SettingsManager.inMemory();
 	const resourceLoader = new pi.DefaultResourceLoader({
 		cwd, agentDir, settingsManager, noSkills: true, noPromptTemplates: true, noContextFiles: true,
@@ -42,14 +46,25 @@ async function start(t, { task = "fixture", mode = "tui", customTools, reason = 
 		sessionManager: pi.SessionManager.inMemory(cwd), sessionStartEvent: { type: "session_start", reason },
 	});
 	t.after(() => session.dispose());
-	const ui = { theme, setHeader: t.mock.fn(), setWorkingIndicator: t.mock.fn(), notify: t.mock.fn(), requestRender() {} };
+	const tui = new Container();
+	const document = new Container();
+	const header = new Container();
+	const chat = new Container();
+	for (const component of [header, new Container(), chat]) document.addChild(component);
+	tui.addChild(document);
+	tui.requestRender = () => {};
+	const ui = { theme, setHeader: t.mock.fn((factory) => {
+		header.clear();
+		if (factory) header.addChild(factory(tui, theme));
+	}), setWorkingIndicator: t.mock.fn(), notify: t.mock.fn(), requestRender() {} };
 	await session.bindExtensions({ uiContext: ui, mode });
 	const base = (name) => session.getToolDefinition(name);
 	const renderer = (name) => session.extensionRunner.resolveToolRenderers(name, () => base(name));
 	const command = () => session.extensionRunner.getCommand("argus-focus");
 	const toggle = async (args) => command().handler(args, { mode, hasUI: true, ui });
 	const row = (name, args, renderers = renderer(name)) => new ToolExecutionComponent(name, `${name}-fixture`, args, {}, renderers, ui, cwd);
-	return { cwd, session, ui, base, renderer, command, toggle, row };
+	const mount = (component) => { chat.addChild(component); return component; };
+	return { cwd, session, ui, tui, header, chat, mount, base, renderer, command, toggle, row };
 }
 
 test("does not register presentation or commands outside marked TUI sessions", async (t) => {
@@ -65,8 +80,8 @@ test("does not register presentation or commands outside marked TUI sessions", a
 });
 
 test("compacts a completed read and restores the existing row without rerunning the tool", async (t) => {
-	const { cwd, session, ui, base, toggle, row } = await start(t, { reason: "resume" });
-	assert.deepEqual(ui.setHeader.mock.calls[0].arguments[0]().render(60), []);
+	const { cwd, session, ui, header, base, toggle, row } = await start(t, { reason: "resume" });
+	assert.deepEqual(header.render(60), []);
 	assert.equal(ui.setWorkingIndicator.mock.calls[0].arguments[0].frames.length, 1);
 	const args = { path: "long-東京-😀-fixture.txt" };
 	await writeFile(join(cwd, args.path), "CONTENTS\nsecond line\n");
@@ -109,6 +124,8 @@ test("retains native rendering for partial, failed, warning, truncated, image an
 		["read", { path: "fixture" }, tool("first\n\n[2 more lines in file. Use offset=2 to continue.]")],
 		["ls", { path: "." }, tool("first\n\n[1 entries limit reached]", { entryLimitReached: 1 })],
 		["bash", { command: "fixture" }, tool("warning: diagnostic with a zero exit status")],
+		["bash", { command: "fixture" }, tool("stdout\nfile.py:1: \x1b[33mwarning: diagnostic\x1b[0m")],
+		["bash", { command: "fixture" }, tool("raw partial", { truncation: { truncated: true } })],
 		["bash", { command: "fixture" }, { ...tool("Command aborted"), isError: true }],
 	];
 	for (const [name, args, result, partial] of cases) {
@@ -191,18 +208,27 @@ const codeResult = (output, details = { calls: [nestedCall] }) => ({
 });
 
 test("compacts real Pi Codemode output and restores the script and output in place", async (t) => {
-	const { cwd, base, renderer, row, toggle, session } = await start(t, { codemode: true, reason: "resume" });
+	const { cwd, base, renderer, row, toggle, session, tui, chat, mount } = await start(t, { codemode: true, reason: "resume" });
 	assert.equal(session.getAllTools().find(({ name }) => name === "codemode").sourceInfo.path, "builtin:codemode");
 	const args = { code: 'const value = "fixture detail";\ntext(value);' };
 	const result = await base("codemode").execute("codemode-fixture", args);
 	assert.equal(result.content[0].text.split("\n")[0], "Script completed");
 	assert.deepEqual(result.details.calls, []);
 	const native = row("codemode", args, base("codemode"));
-	const focus = row("codemode", args);
+	const focus = mount(row("codemode", args)); // Resumed: mounted before the first frame.
 	for (const component of [native, focus]) component.updateResult(result);
 	assert.ok(plain(native.render(80)).length > 1);
+	assert.equal(tui.render(80).length, 1, "the complete tool row must have no blank lines");
 	assert.deepEqual(plain(focus.render(80)), ["codemode · 0 calls"]);
-	for (const component of [native, focus]) component.setExpanded(true);
+	assert.equal(focus.render(8).length, 1);
+	assert.equal(stripTerminalSequences(focus.render(8)[0]).length, 8);
+	const adjacent = mount(row("codemode", args));
+	adjacent.updateResult(result);
+	assert.deepEqual(plain(tui.render(80)), ["codemode · 0 calls", "codemode · 0 calls"]);
+	assert.equal(tui.render(80).length, 2);
+	chat.removeChild(adjacent);
+	assert.equal(focus.handleMouse({ type: "click", button: "left", x: 3, y: 0, width: 80, height: 1 })?.handled, true);
+	native.setExpanded(true);
 	assert.deepEqual(focus.render(80), native.render(80));
 	assert.ok(plain(focus.render(80)).includes("fixture detail"));
 	for (const component of [native, focus]) component.setExpanded(false);
@@ -221,10 +247,11 @@ test("compacts real Pi Codemode output and restores the script and output in pla
 });
 
 test("summarizes nested Codemode calls only when no output needs attention", async (t) => {
-	const { base, row } = await start(t, { codemode: true });
+	const { base, row, tui, mount } = await start(t, { codemode: true });
 	const args = { code: "text(await tools.read({ path: 'fixture.txt' }));" };
 	const native = row("codemode", args, base("codemode"));
-	const focus = row("codemode", args);
+	const focus = mount(row("codemode", args));
+	tui.render(80);
 	const output = [{ type: "text", text: "fixture contents" }];
 	focus.updateResult(codeResult(output));
 	assert.deepEqual(plain(focus.render(80)), ["codemode · 1 call"]);
@@ -259,6 +286,101 @@ test("keeps native Codemode output outside the marked TUI and for a same-name in
 			assert.ok(plain(native.render(80)).includes("native fixture"));
 		});
 	}
+});
+
+test("compacts an actual successful script run but leaves its output expandable", async (t) => {
+	const { base, row, toggle } = await start(t);
+	const args = { command: "for word in hello world; do printf '%s\\n' \"$word\"; done" };
+	const result = await base("bash").execute("bash-fixture", args);
+	assert.match(result.content[0].text, /hello\nworld/);
+	const native = row("bash", args, base("bash"));
+	const focus = row("bash", args);
+	for (const component of [native, focus]) component.updateResult(result);
+	assert.deepEqual(plain(focus.render(120)), [`bash · ${args.command}`]);
+	for (const component of [native, focus]) component.setExpanded(true);
+	assert.deepEqual(focus.render(120), native.render(120));
+	assert.ok(plain(focus.render(120)).includes("world"));
+	for (const component of [native, focus]) component.setExpanded(false);
+	await toggle("off");
+	assert.deepEqual(focus.render(120), native.render(120));
+});
+
+const agentOutput = {
+	subagent: (agents) => tool(`Subagent results (untrusted data):\n${JSON.stringify(agents, null, 2)}`),
+	workflow: (agents) => tool(JSON.stringify({ workflow: 1, status: "done", outcome: "routine output", agents }, null, 2), {}),
+};
+
+test("compacts only clean completed bundled workflow and subagent results in chat", async (t) => {
+	const { base, mount, row, toggle, tui } = await start(t, { agents: true });
+	tui.render(80); // Attach first; these rows are added live.
+	for (const name of ["workflow", "subagent"]) {
+		const args = name === "workflow" ? { title: "fixture", script: "return 42;" } : { tasks: [{ prompt: "review fixture" }] };
+		const success = name === "workflow" ? { status: "done", outcome: "review output" } : { status: "ok", output: "review output" };
+		const good = agentOutput[name]([success]);
+		const native = row(name, args, base(name));
+		const focus = mount(row(name, args));
+		for (const component of [native, focus]) component.updateResult(good);
+		assert.deepEqual(plain(focus.render(80)), [`${name} · 1 agent completed`]);
+		assert.equal(focus.handleMouse({ type: "click", button: "left", x: 3, y: 0, width: 80, height: 1 })?.handled, true);
+		native.setExpanded(true);
+		assert.deepEqual(focus.render(80), native.render(80));
+		assert.match(plain(focus.render(80)).join("\n"), /review output/);
+		for (const component of [native, focus]) component.setExpanded(false);
+		await toggle("off");
+		assert.deepEqual(focus.render(80), native.render(80));
+		await toggle("on");
+		for (const [result, partial] of [
+			[good, true], [{ ...good, isError: true }],
+			[agentOutput[name]([success, { status: "cancelled" }])],
+			[agentOutput[name]([success, { status: name === "workflow" ? "failed" : "error" }])],
+			[agentOutput[name]([{ ...success, output: "warning: child diagnostic", outcome: "warning: child diagnostic" }])],
+			[agentOutput[name]([{ ...success, output: "clipped… [truncated]", outcome: "clipped…" }])],
+			[tool("unrecognized successful result")],
+		]) {
+			for (const component of [native, focus]) component.updateResult(result, partial);
+			assert.deepEqual(focus.render(80), native.render(80), `${name}: ${result.content[0].text}`);
+		}
+	}
+});
+
+test("preserves same-name third-party tool output", async (t) => {
+	const replacement = { ...pi.createReadToolDefinition(process.cwd()), name: "subagent" };
+	const { base, row, mount, tui } = await start(t, { customTools: [replacement] });
+	const args = { path: "fixture.txt" };
+	const native = row("subagent", args, base("subagent"));
+	const focus = mount(row("subagent", args));
+	tui.render(80);
+	for (const component of [native, focus]) component.updateResult(agentOutput.subagent([{ status: "ok", output: "fixture" }]));
+	assert.deepEqual(focus.render(80), native.render(80));
+});
+
+test("condenses thinking only, including while streaming, and restores native reasoning on focus off", async (t) => {
+	const { session, mount, tui, toggle } = await start(t);
+	const native = new AssistantMessageComponent();
+	const focus = mount(new AssistantMessageComponent(undefined, false, undefined, undefined, 1,
+		session.extensionRunner.getMarkdownTransformers()));
+	const message = {
+		role: "assistant", stopReason: "toolUse", timestamp: 1,
+		content: [
+			{ type: "thinking", thinking: "Internal deliberation\n\nMany more internal details." },
+			{ type: "text", text: "I'll check the output.\n\n```js\nconsole.log(42);\n```" },
+			{ type: "toolCall", id: "fixture", name: "bash", arguments: { command: ":" } },
+			{ type: "text", text: "This progress update is for you." },
+		],
+	};
+	for (const streaming of [true, false]) {
+		for (const component of [native, focus]) component.updateContent(message, streaming);
+		const expected = plain(native.render(80)).filter((line) => !/Internal deliberation|Many more internal details/.test(line));
+		const focused = plain(tui.render(80));
+		assert.ok(focused.includes("Thinking…"));
+		assert.deepEqual(focused.filter((line) => line !== "Thinking…"), expected);
+		assert.ok(focused.some((line) => line.includes("console.log(42)")));
+	}
+	await toggle("off");
+	assert.deepEqual(tui.render(80), native.render(80));
+	await toggle("on");
+	assert.ok(plain(tui.render(80)).includes("Thinking…"));
+	assert.match(message.content[0].thinking, /Many more internal details/);
 });
 
 test("leaves a custom replacement for a built-in untouched", async (t) => {

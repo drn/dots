@@ -1,10 +1,11 @@
 import type { ExtensionAPI, Theme, ToolRenderers, ToolRendererResolver } from "@earendil-works/pi-coding-agent";
-import { type Component, type TuiMouseEvent, truncateToWidth } from "@earendil-works/pi-tui";
-import { codemodeLabel, type ToolResultView } from "./codemode-row.ts";
+import { type Component, type TuiMouseEvent, stripTerminalSequences, truncateToWidth } from "@earendil-works/pi-tui";
+import { codemodeLabel, hasOutputNotice, type ToolResultView } from "./codemode-row.ts";
 
 const tools = new Set(["read", "grep", "find", "ls", "bash", "edit", "write", "codemode"]);
 const editDetailKeys = new Set(["diff", "patch", "firstChangedLine"]);
 const noLines: string[] = [];
+const shellNotice = /\b(?:warning|fatal|error):|\[(?:truncated|showing (?:last|lines))\b|\b(?:Command (?:aborted|exited|timed out)|Traceback \(most recent call last\))\b/i;
 
 type RenderContext = Parameters<NonNullable<ToolRenderers["renderCall"]>>[2];
 
@@ -20,8 +21,7 @@ function supportsSummary(name: string, result: ToolResultView): boolean {
 }
 
 function hasInlineNotice(name: string, text: string): boolean {
-	// Shell output is unstructured: even a successful command can emit warnings.
-	if (name === "bash") return text !== "(no output)";
+	if (name === "bash") return hasOutputNotice(text) || shellNotice.test(stripTerminalSequences(text));
 	// Read may report a caller-supplied limit without setting details.
 	return name === "read" && /\n\n\[\d+ more lines in file\. Use offset=\d+ to continue\.\]$/.test(text.slice(-128));
 }
@@ -41,8 +41,10 @@ function summaryLabel(name: string, result: ToolResultView, input: unknown): str
 
 // Keep Pi's component and per-tool state intact for the native view, including
 // async edit previews. The outer tool row still handles clicking to expand.
-class ToolSlot implements Component {
+export class ToolSlot implements Component {
 	private nativeVisible = true;
+
+	get compactVisible(): boolean { return !this.nativeVisible; }
 
 	constructor(readonly native: Component, private readonly display: (width: number) => string[] | undefined) {}
 
@@ -65,7 +67,7 @@ function nativeContext(ctx: RenderContext): RenderContext {
 	return ctx.lastComponent instanceof ToolSlot ? { ...ctx, lastComponent: ctx.lastComponent.native } : ctx;
 }
 
-function compactLine(name: string, label: string, theme: Theme, padding: number, width: number): string[] {
+export function compactLine(name: string, label: string, theme: Theme, padding: number, width: number): string[] {
 	const pad = " ".repeat(Math.min(padding, Math.max(0, width - 1)));
 	return [pad + truncateToWidth(theme.fg("toolTitle", name) + theme.fg("toolOutput", ` · ${label}`), width - pad.length)];
 }
