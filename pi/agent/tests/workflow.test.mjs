@@ -37,7 +37,7 @@ test("recognizes dynamic workflows anywhere and keeps short triggers explicit", 
 	}
 	for (const prompt of [
 		"What is a workflow?", "`workflow`: this is a quote", "workflowish", "workflow examples?",
-		"Try biodynamic workflows", "Try dynamic workflows2", "approved",
+		"Try biodynamic workflows", "Try dynamic workflows2", "Try prédynamic workflows", "Try dynamic workflowsé", "approved",
 	]) {
 		assert.equal(workflowIntent(prompt), undefined, prompt);
 	}

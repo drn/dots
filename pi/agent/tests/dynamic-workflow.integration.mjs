@@ -30,6 +30,7 @@ function call(name, args, id) {
 }
 
 const message = (body) => JSON.stringify(body.messages.findLast(({ role }) => role === "user")?.content);
+const system = (body) => JSON.stringify(body.messages.filter(({ role }) => role === "system"));
 const keywordLaunch = "Verify workflow isolation using dynamic workflows";
 
 function fixtureHandler(requests, hold) {
@@ -141,6 +142,9 @@ test("real Pi SDK runs a tiered script, validates discovery, and routes writes t
 	assert.equal(requests.filter((body) => message(body).includes("discover")).length, 0);
 
 	await session.prompt("model tiered: use the fixture");
+	const tieredRequest = requests.find((body) => message(body).includes("model tiered: use the fixture"));
+	assert.match(system(tieredRequest), /scoped catalog/);
+	assert.match(system(tieredRequest), /fixture\/cheap/);
 	const launched = toolResult(session, "workflow-fixture");
 	assert.equal(launched.isError, false, JSON.stringify(launched.content));
 	const payload = JSON.parse(launched.content[0].text);
@@ -163,10 +167,21 @@ test("real Pi SDK runs a tiered script, validates discovery, and routes writes t
 
 	const confirm = t.mock.fn(() => assert.fail("Workflow must not ask for approval"));
 	const tui = await createParent(t, dir, server, writes, { mode: "tui", uiContext: { confirm, setStatus() {} } });
+	const injectedStart = requests.length;
+	await tui.prompt(keywordLaunch, { source: "extension" });
+	const injected = toolResult(tui, "workflow-isolation");
+	assert.equal(injected.isError, true);
+	assert.match(injected.content[0].text, /direct user request/);
+	const injectedRequests = requests.slice(injectedStart);
+	assert.ok(injectedRequests.every((body) => message(body).includes(keywordLaunch)), "extension input must not dispatch children");
+	assert.doesNotMatch(system(injectedRequests[0]), /This user message triggered the workflow tool/);
+
+	const start = requests.length;
 	await tui.prompt(keywordLaunch);
 	assert.equal(confirm.mock.callCount(), 0);
-	const launchRequest = requests.find((body) => message(body).includes(keywordLaunch));
-	assert.match(JSON.stringify(launchRequest.messages.filter(({ role }) => role === "system")), /Do not ask for workflow launch confirmation/);
+	const launchRequest = requests[start];
+	assert.match(system(launchRequest), /Do not ask for workflow launch confirmation/);
+	assert.doesNotMatch(system(launchRequest), /scoped catalog/);
 	const isolation = toolResult(tui, "workflow-isolation");
 	assert.equal(isolation.isError, false);
 	const isolated = JSON.parse(isolation.content[0].text);

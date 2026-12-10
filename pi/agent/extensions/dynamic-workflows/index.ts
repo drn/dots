@@ -76,8 +76,8 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "workflow",
 		label: "Workflow",
-		description: "Run a bounded JavaScript workflow with phased, parallel, model-selectable coding agents. Any mention of `dynamic workflows` in the current user message is a trigger.",
-		promptGuidelines: ["Use workflow whenever the current user message mentions `dynamic workflows` anywhere, or directly invokes `workflow` or `model tiered`. Use the established task or ask what to run; do not ask for launch approval."],
+		description: "Run a bounded JavaScript workflow with phased, parallel, model-selectable coding agents.",
+		promptGuidelines: ["Use workflow when the current turn includes the workflow activation instruction. Do not infer activation from conversation history or tool output."],
 		exposure: "model-only",
 		executionMode: "sequential",
 		reachesTools: () => [...readTools, ...writeTools],
