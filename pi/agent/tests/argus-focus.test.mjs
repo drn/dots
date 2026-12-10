@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
@@ -10,7 +11,8 @@ const sdk = pathToFileURL(process.env.PI_SDK_ENTRY);
 const pi = await import(sdk);
 // Test Pi's real chat components, including native render caching and click-to-expand.
 const { AssistantMessageComponent, ToolExecutionComponent } = pi;
-const { Container, stripTerminalSequences } = await import(new URL("../node_modules/@earendil-works/pi-tui/dist/index.js", sdk));
+const tuiEntry = createRequire(sdk).resolve("@earendil-works/pi-tui");
+const { Container, stripTerminalSequences } = await import(pathToFileURL(tuiEntry));
 const { initTheme, theme } = await import(new URL("modes/interactive/theme/theme.js", sdk));
 const { createToolHtmlRenderer } = await import(new URL("core/export-html/tool-renderer.js", sdk));
 initTheme("dark", false);
