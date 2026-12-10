@@ -1,8 +1,10 @@
 package install
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/drn/dots/cli/link"
@@ -84,8 +86,14 @@ func mutateSettings(mutate func(settings map[string]any) bool) bool {
 	}
 
 	var settings map[string]any
-	if err := json.Unmarshal(data, &settings); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.UseNumber() // Preserve the precision of unrelated settings on write.
+	if err := decoder.Decode(&settings); err != nil {
 		log.Warning("Failed to parse settings: %s", err.Error())
+		return false
+	}
+	if settings == nil || decoder.Decode(new(any)) != io.EOF {
+		log.Warning("Failed to parse settings: expected a single JSON object")
 		return false
 	}
 
@@ -329,12 +337,16 @@ func registerStatusLine() {
 
 // ensureScalarSetting sets settings[key] = value in ~/.claude/settings.json
 // unless the existing value already matches. Equality is judged by JSON
-// marshaling both sides, so equivalent numeric encodings (e.g. int 1095 vs.
-// a float64 1095 decoded from disk) count as matching and don't trigger a
-// rewrite.
+// marshaling both sides after normalizing the existing scalar number, so
+// equivalent encodings such as 1095 and 1095.0 don't trigger a rewrite.
 func ensureScalarSetting(key string, value any, successMsg string) {
 	changed := mutateSettings(func(settings map[string]any) bool {
 		if existing, ok := settings[key]; ok {
+			if number, ok := existing.(json.Number); ok {
+				if normalized, err := number.Float64(); err == nil {
+					existing = normalized
+				}
+			}
 			existingJSON, err1 := json.Marshal(existing)
 			valueJSON, err2 := json.Marshal(value)
 			if err1 == nil && err2 == nil && string(existingJSON) == string(valueJSON) {
