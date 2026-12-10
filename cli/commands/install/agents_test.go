@@ -263,6 +263,24 @@ func TestEnsureScalarSetting_OverwritesWhenDifferent(t *testing.T) {
 	}
 }
 
+func TestEnsureScalarSetting_OverwritesPreciselyDifferentNumber(t *testing.T) {
+	settingsPath := setupClaudeHome(t)
+	const original = `{"cleanupPeriodDays": 1095.0000000000000001}`
+	if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	ensureScalarSetting("cleanupPeriodDays", 1095, "set")
+
+	got, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(got), "\"cleanupPeriodDays\": 1095\n") {
+		t.Errorf("expected cleanupPeriodDays to be overwritten: %s", got)
+	}
+}
+
 func TestEnsureScalarSetting_NoopWhenMatching(t *testing.T) {
 	settingsPath := setupClaudeHome(t)
 	if err := os.WriteFile(settingsPath, []byte(`{"cleanupPeriodDays": 1095.0}`), 0600); err != nil {

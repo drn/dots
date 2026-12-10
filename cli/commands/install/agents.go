@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
 
 	"github.com/drn/dots/cli/link"
@@ -336,22 +337,12 @@ func registerStatusLine() {
 }
 
 // ensureScalarSetting sets settings[key] = value in ~/.claude/settings.json
-// unless the existing value already matches. Equality is judged by JSON
-// marshaling both sides after normalizing the existing scalar number, so
-// equivalent encodings such as 1095 and 1095.0 don't trigger a rewrite.
+// unless the existing value already matches, including equivalent numeric
+// encodings such as 1095 and 1095.0.
 func ensureScalarSetting(key string, value any, successMsg string) {
 	changed := mutateSettings(func(settings map[string]any) bool {
-		if existing, ok := settings[key]; ok {
-			if number, ok := existing.(json.Number); ok {
-				if normalized, err := number.Float64(); err == nil {
-					existing = normalized
-				}
-			}
-			existingJSON, err1 := json.Marshal(existing)
-			valueJSON, err2 := json.Marshal(value)
-			if err1 == nil && err2 == nil && string(existingJSON) == string(valueJSON) {
-				return false // already set
-			}
+		if existing, ok := settings[key]; ok && scalarSettingsEqual(existing, value) {
+			return false
 		}
 
 		settings[key] = value
@@ -361,6 +352,24 @@ func ensureScalarSetting(key string, value any, successMsg string) {
 	if changed {
 		log.Success("%s", successMsg)
 	}
+}
+
+func scalarSettingsEqual(existing, value any) bool {
+	existingJSON, existingErr := json.Marshal(existing)
+	valueJSON, valueErr := json.Marshal(value)
+	if existingErr != nil || valueErr != nil {
+		return false
+	}
+	if bytes.Equal(existingJSON, valueJSON) {
+		return true
+	}
+	if _, isNumber := existing.(json.Number); !isNumber {
+		return false
+	}
+
+	current, currentOK := new(big.Rat).SetString(string(existingJSON))
+	desired, desiredOK := new(big.Rat).SetString(string(valueJSON))
+	return currentOK && desiredOK && current.Cmp(desired) == 0
 }
 
 // registerAutoCompactDefault disables automatic compaction only when unset.
