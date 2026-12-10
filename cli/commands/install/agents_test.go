@@ -141,6 +141,57 @@ func TestRemoveSessionEndCaptureHook(t *testing.T) {
 	}
 }
 
+func TestAgents_AutoCompactDefault(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		settings map[string]any
+		want     any
+	}{
+		{"no settings file", nil, false},
+		{"missing key", map[string]any{"model": "opus"}, false},
+		{"explicit true", map[string]any{"autoCompactEnabled": true}, true},
+		{"explicit false", map[string]any{"autoCompactEnabled": false}, false},
+		{"explicit null", map[string]any{"autoCompactEnabled": nil}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settingsPath := setupClaudeHome(t)
+			t.Setenv("CODEX_HOME", t.TempDir())
+			t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
+			if tc.settings != nil {
+				writeJSON(t, settingsPath, tc.settings)
+			}
+
+			Agents()
+
+			settings := readSettings(t, settingsPath)
+			if got, ok := settings["autoCompactEnabled"]; !ok || got != tc.want {
+				t.Errorf("autoCompactEnabled = %v (present: %t), want %v", got, ok, tc.want)
+			}
+			if want, ok := tc.settings["model"]; ok && settings["model"] != want {
+				t.Errorf("model = %v, want %v", settings["model"], want)
+			}
+		})
+	}
+}
+
+func TestRegisterAutoCompactDefault_DoesNotRewriteExistingSetting(t *testing.T) {
+	settingsPath := setupClaudeHome(t)
+	const original = `{"autoCompactEnabled": true}`
+	if err := os.WriteFile(settingsPath, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	registerAutoCompactDefault()
+
+	got, err := os.ReadFile(settingsPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != original {
+		t.Errorf("settings were rewritten: %q", got)
+	}
+}
+
 func TestEnsureScalarSetting_SetsWhenAbsent(t *testing.T) {
 	settingsPath := setupClaudeHome(t)
 

@@ -33,6 +33,8 @@ func Agents() {
 	// Symlink global CLAUDE.md
 	link.Soft(path.FromDots("agents/AGENTS.md"), path.FromHome(".claude/CLAUDE.md"))
 
+	registerAutoCompactDefault()
+
 	// Register skill usage tracking hook
 	registerSkillTrackingHook()
 
@@ -346,6 +348,20 @@ func ensureScalarSetting(key string, value any, successMsg string) {
 
 	if changed {
 		log.Success("%s", successMsg)
+	}
+}
+
+// registerAutoCompactDefault disables automatic compaction only when unset.
+func registerAutoCompactDefault() {
+	const key = "autoCompactEnabled"
+	if mutateSettings(func(settings map[string]any) bool {
+		if _, exists := settings[key]; exists {
+			return false
+		}
+		settings[key] = false
+		return true
+	}) {
+		log.Success("Disabled Claude Code auto-compaction by default")
 	}
 }
 
