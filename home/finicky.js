@@ -22,11 +22,11 @@ export default {
   },
   rewrite: [
     {
-      // Unwrap google.com/url?q=<meet link> redirects (Calendar, Gmail) so the Meet handler sees them.
+      // Unwrap google.com/url?q=<meet or github link> redirects (Calendar, Gmail) so the handlers see them.
       match: (url) =>
         url.hostname === "www.google.com" &&
         url.pathname === "/url" &&
-        /^https:\/\/meet\.google\.com\//.test(url.searchParams.get("q") ?? ""),
+        /^https:\/\/(meet\.google\.com|github\.com)\//.test(url.searchParams.get("q") ?? ""),
       url: (url) => url.searchParams.get("q"),
     },
   ],
