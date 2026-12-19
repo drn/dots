@@ -134,7 +134,12 @@ system-default-input check.
 #### Scenario: TTS skips while display asleep or locked
 
 - **WHEN** `tts <text>` runs while every display is asleep or the screen is locked (the user is away)
-- **THEN** it does not synthesize or play audio
+- **THEN** it does not synthesize or play audio, including when the display sleeps or the screen locks after synthesis but before playback
+
+#### Scenario: Away state cannot be determined
+
+- **WHEN** the display or session state cannot be read (for example over ssh with no GUI session)
+- **THEN** TTS treats the user as present and plays
 
 #### Scenario: Capture starts before playback
 

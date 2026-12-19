@@ -1,16 +1,18 @@
 package main
 
 /*
-#cgo LDFLAGS: -framework CoreGraphics -framework CoreFoundation
+#cgo LDFLAGS: -framework CoreGraphics
 #include <CoreGraphics/CoreGraphics.h>
 
+#define MAX_DISPLAYS 16
+
 static int allDisplaysAsleep() {
-    CGDirectDisplayID displays[16];
+    CGDirectDisplayID displays[MAX_DISPLAYS];
     uint32_t count = 0;
-    if (CGGetActiveDisplayList(16, displays, &count) != kCGErrorSuccess) {
+    if (CGGetActiveDisplayList(MAX_DISPLAYS, displays, &count) != kCGErrorSuccess) {
         return 0;
     }
-    // Asleep displays drop out of the active list; fall back to the main display.
+    // Asleep displays drop out of the active list, so an empty list falls back to the main display.
     if (count == 0) {
         return CGDisplayIsAsleep(CGMainDisplayID()) ? 1 : 0;
     }
@@ -22,29 +24,28 @@ static int allDisplaysAsleep() {
     return 1;
 }
 
-static int screenLocked() {
+// The locked key is private but long-standing; no session (ssh, launchd) reads as unlocked.
+static int sessionAway() {
     CFDictionaryRef session = CGSessionCopyCurrentDictionary();
     if (!session) {
         return 0;
     }
-    int locked = CFDictionaryContainsKey(session, CFSTR("CGSSessionScreenIsLocked")) ? 1 : 0;
+    int away = 0;
+    CFTypeRef locked = CFDictionaryGetValue(session, CFSTR("CGSSessionScreenIsLocked"));
+    if (locked && CFGetTypeID(locked) == CFBooleanGetTypeID() && CFBooleanGetValue(locked)) {
+        away = 1;
+    }
+    // A fast-user-switched session is not on the console.
+    CFTypeRef onConsole = CFDictionaryGetValue(session, kCGSessionOnConsoleKey);
+    if (onConsole && CFGetTypeID(onConsole) == CFBooleanGetTypeID() && !CFBooleanGetValue(onConsole)) {
+        away = 1;
+    }
     CFRelease(session);
-    return locked;
+    return away;
 }
 */
 import "C"
 
-// displayAsleep reports whether every display is asleep, i.e. the user is away.
-var displayAsleep = func() bool {
-	return C.allDisplaysAsleep() != 0
-}
+func displayAsleepNative() bool { return C.allDisplaysAsleep() != 0 }
 
-// screenLocked reports whether the login session is locked.
-var screenLocked = func() bool {
-	return C.screenLocked() != 0
-}
-
-// skipSpeech reports whether playback should be suppressed.
-func skipSpeech() bool {
-	return displayAsleep() || screenLocked() || micActive()
-}
+func screenLockedNative() bool { return C.sessionAway() != 0 }
