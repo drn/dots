@@ -451,3 +451,35 @@ func TestSpeakRemote_WritesAndCleansUpTempFile(t *testing.T) {
 		}
 	}
 }
+
+func TestMain(m *testing.M) {
+	displayAsleep = func() bool { return false }
+	screenLocked = func() bool { return false }
+	os.Exit(m.Run())
+}
+
+func TestSkipSpeech(t *testing.T) {
+	origDisplay, origLock, origMic := displayAsleep, screenLocked, micActive
+	defer func() { displayAsleep, screenLocked, micActive = origDisplay, origLock, origMic }()
+	tests := []struct {
+		name                string
+		asleep, locked, mic bool
+		want                bool
+	}{
+		{"awake and idle", false, false, false, false},
+		{"display asleep", true, false, false, true},
+		{"screen locked", false, true, false, true},
+		{"mic active", false, false, true, true},
+		{"all", true, true, true, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			displayAsleep = func() bool { return tt.asleep }
+			screenLocked = func() bool { return tt.locked }
+			micActive = func() bool { return tt.mic }
+			if got := skipSpeech(); got != tt.want {
+				t.Errorf("skipSpeech() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

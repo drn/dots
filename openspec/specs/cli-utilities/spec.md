@@ -131,6 +131,11 @@ system-default-input check.
 - **WHEN** `tts <text>` runs while a call app is capturing from an external microphone that is not the macOS default input
 - **THEN** it does not synthesize or play audio
 
+#### Scenario: TTS skips while display asleep or locked
+
+- **WHEN** `tts <text>` runs while every display is asleep or the screen is locked (the user is away)
+- **THEN** it does not synthesize or play audio
+
 #### Scenario: Capture starts before playback
 
 - **WHEN** capture starts during synthesis or while waiting for the playback lock and remains active when playback would start

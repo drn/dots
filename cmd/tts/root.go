@@ -390,7 +390,7 @@ func playWithLock(audioPath string) error {
 	defer syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
 
 	// Capture may have started during synthesis or while waiting for playback.
-	if micActive() {
+	if skipSpeech() {
 		return nil
 	}
 
@@ -401,7 +401,7 @@ func playWithLock(audioPath string) error {
 }
 
 func speakLocal(text, voice string, speed float64) error {
-	if micActive() {
+	if skipSpeech() {
 		return nil
 	}
 
@@ -445,7 +445,7 @@ func speakLocal(text, voice string, speed float64) error {
 }
 
 func speakRemote(text, voice string, speed float64, model string) error {
-	if micActive() {
+	if skipSpeech() {
 		return nil
 	}
 
