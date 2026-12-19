@@ -29,6 +29,17 @@ var apiURL = "https://api.openai.com/v1/audio/speech"
 // playCmd is the command used to play audio, overridable for testing.
 var playCmd = "afplay"
 
+// displayAsleep reports whether every display is asleep (all-asleep, or the main display when none are active); overridable for testing.
+var displayAsleep = displayAsleepNative
+
+// screenLocked reports whether the screen is locked or the session is switched away from the console; overridable for testing.
+var screenLocked = screenLockedNative
+
+// skipSpeech reports whether playback should be suppressed because the user is away or on a call.
+func skipSpeech() bool {
+	return displayAsleep() || screenLocked() || micActive()
+}
+
 // lockPath is the file used for cross-process mutual exclusion of playback.
 var lockPath = "/tmp/tts.lock"
 
@@ -389,8 +400,8 @@ func playWithLock(audioPath string) error {
 	}
 	defer syscall.Flock(int(lf.Fd()), syscall.LOCK_UN)
 
-	// Capture may have started during synthesis or while waiting for playback.
-	if micActive() {
+	// Capture, sleep, or lock may have started during synthesis or while waiting for playback.
+	if skipSpeech() {
 		return nil
 	}
 
@@ -401,7 +412,7 @@ func playWithLock(audioPath string) error {
 }
 
 func speakLocal(text, voice string, speed float64) error {
-	if micActive() {
+	if skipSpeech() {
 		return nil
 	}
 
@@ -445,7 +456,7 @@ func speakLocal(text, voice string, speed float64) error {
 }
 
 func speakRemote(text, voice string, speed float64, model string) error {
-	if micActive() {
+	if skipSpeech() {
 		return nil
 	}
 

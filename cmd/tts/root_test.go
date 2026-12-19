@@ -203,6 +203,58 @@ func TestSpeakLocal_SkipsWhenMicActive(t *testing.T) {
 	}
 }
 
+func TestSpeakLocal_SkipsWhenAway(t *testing.T) {
+	for name, stub := range awayStubs() {
+		t.Run(name, func(t *testing.T) {
+			defer stub()()
+			origPython := kokoroPython
+			kokoroPython = filepath.Join(t.TempDir(), "python-must-not-be-needed")
+			t.Cleanup(func() { kokoroPython = origPython })
+
+			if err := speakLocal("test", "af_heart", 1.0); err != nil {
+				t.Errorf("expected nil error when away, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestSpeakRemote_SkipsWhenAway(t *testing.T) {
+	for name, stub := range awayStubs() {
+		t.Run(name, func(t *testing.T) {
+			defer stub()()
+			t.Setenv("OPENAI_API_KEY", "test-key")
+			origURL := apiURL
+			apiURL = "://invalid"
+			t.Cleanup(func() { apiURL = origURL })
+
+			if err := speakRemote("test", "alloy", 1.0, "tts-1"); err != nil {
+				t.Errorf("expected nil error when away, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestPlayWithLock_SkipsWhenAway(t *testing.T) {
+	origPlay, origLock := playCmd, lockPath
+	t.Cleanup(func() { playCmd, lockPath = origPlay, origLock })
+	for name, stub := range awayStubs() {
+		t.Run(name, func(t *testing.T) {
+			defer stub()()
+			dir := t.TempDir()
+			playCmd = filepath.Join(dir, "player-must-not-run")
+			lockPath = filepath.Join(dir, "playback.lock")
+			if err := playWithLock("unused.wav"); err != nil {
+				t.Errorf("expected playback to be skipped, got: %v", err)
+			}
+		})
+	}
+}
+
+func TestNativeProbesDoNotCrash(_ *testing.T) {
+	_ = displayAsleepNative()
+	_ = screenLockedNative()
+}
+
 func TestSpeakLocal_Success(t *testing.T) {
 	defer stubMic(false)()
 
@@ -449,5 +501,52 @@ func TestSpeakRemote_WritesAndCleansUpTempFile(t *testing.T) {
 		if len(m.Name()) > 4 && m.Name()[:4] == "tts-" {
 			t.Errorf("temp file not cleaned up: %s", m.Name())
 		}
+	}
+}
+
+func TestMain(m *testing.M) {
+	displayAsleep = func() bool { return false }
+	screenLocked = func() bool { return false }
+	os.Exit(m.Run())
+}
+
+// awayStubs returns one stub per away signal; each returns a restore func.
+func awayStubs() map[string]func() func() {
+	override := func(target *func() bool) func() func() {
+		return func() func() {
+			orig := *target
+			*target = func() bool { return true }
+			return func() { *target = orig }
+		}
+	}
+	return map[string]func() func(){
+		"display asleep": override(&displayAsleep),
+		"screen locked":  override(&screenLocked),
+	}
+}
+
+func TestSkipSpeech(t *testing.T) {
+	origDisplay, origLock, origMic := displayAsleep, screenLocked, micActive
+	defer func() { displayAsleep, screenLocked, micActive = origDisplay, origLock, origMic }()
+	tests := []struct {
+		name                string
+		asleep, locked, mic bool
+		want                bool
+	}{
+		{"awake and idle", false, false, false, false},
+		{"display asleep", true, false, false, true},
+		{"screen locked", false, true, false, true},
+		{"mic active", false, false, true, true},
+		{"all", true, true, true, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			displayAsleep = func() bool { return tt.asleep }
+			screenLocked = func() bool { return tt.locked }
+			micActive = func() bool { return tt.mic }
+			if got := skipSpeech(); got != tt.want {
+				t.Errorf("skipSpeech() = %v, want %v", got, tt.want)
+			}
+		})
 	}
 }
