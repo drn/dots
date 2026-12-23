@@ -79,7 +79,7 @@ Dots includes 70 reusable slash-command skills for AI coding agents, following t
 |-------|-------------|
 | `/test` | Intelligent test runner that targets changed code and identifies coverage gaps |
 | `/pr` | Open a PR, wait for CI, fix failures, address review comments |
-| `/address-comments` | Walk every unresolved review thread on a PR — triage, reply with rationale, fix if warranted, and resolve |
+| `/address-comments` | Triage unresolved review threads, top-level comments, and review summaries on a PR — reply with rationale, fix if warranted, and resolve threads |
 | `/review` | Review current branch changes with an agent-selected model supported by the active harness; report self-review if delegation is unavailable |
 | `/deploy` | Deploy master to production with version tags |
 | `/deploy-audit` | Audit commits pending between a base branch and a deployed branch/tag for migration, config-wiring, flag, and schema risk, then open the GitHub compare diff |

@@ -157,7 +157,7 @@ PR: <url>
 
 ### Step 4: Wait for CI and address feedback (loop)
 
-Repeat the following until CI is fully green **and** there are no unresolved review comments:
+Repeat the following until CI is fully green **and** there is no unaddressed review feedback:
 
 #### 4a: Check CI status and unresolved threads
 
@@ -193,7 +193,7 @@ Then use `gh pr checks <number> --repo <owner/repo>` to see the current state of
 
   This prevents both premature give-up on a slow-but-healthy check and a silent infinite wait on one that will never start.
 - If `gh pr checks` reports "no checks reported" for 3+ minutes **and** `mergeStateStatus` is not DIRTY, the workflow may be misconfigured, paused, or require approval — surface this to the user rather than continuing to poll silently.
-- If all checks pass, proceed to 4c to check for unresolved review threads. Only go to Step 5 when CI is green **and** 4c confirms zero unresolved threads.
+- If all checks pass, proceed to 4c to check for review feedback. Only go to Step 5 when CI is green **and** 4c finds nothing left to address.
 - If any checks have failed, proceed to 4b immediately — do not wait.
 
 #### 4b: If CI fails — diagnose and fix
@@ -206,9 +206,9 @@ Then use `gh pr checks <number> --repo <owner/repo>` to see the current state of
   - Stage and commit the fix with a clear message describing what was fixed and why. Stage specific files (`git add <path>`), not `git add -A`/`git add .`, so `.context/` scratch never gets swept in.
 - Push all fixes with `git push -u origin HEAD`.
 
-#### 4c: Check for and resolve ALL review threads
+#### 4c: Address ALL review feedback
 
-This step handles both human and automated bot comments (CodeRabbit, qlty, Copilot, GitHub Actions, etc.). Every unresolved thread blocks mergeability.
+This step handles both human and automated bot comments (CodeRabbit, qlty, Copilot, GitHub Actions, etc.). Threads, top-level comments and review summaries all count.
 
 **Fetch unresolved threads** using `gh api graphql`:
 
@@ -236,7 +236,7 @@ gh api graphql -f query='
   }'
 ```
 
-Filter to threads where `isResolved` is false. If there are zero unresolved threads, this step is done — return to 4a (which will proceed to Step 5 if CI is also green).
+Filter to threads where `isResolved` is false. Zero threads does not finish this step — still check top-level feedback below.
 
 **For each unresolved thread, classify and respond:**
 
@@ -267,15 +267,17 @@ gh api graphql -f query='
   }'
 ```
 
+**Top-level comments and review summaries.** These are not in `reviewThreads`. Read [address-comments](../address-comments/SKILL.md) and follow its Step 2b (fetch and filter) and Step 3B (images, author check, triage, reply). The confirmation rule in item 3 above applies to these replies too. Remember which items you have handled in this run so an unposted reply does not cause them to be triaged again. If nothing is left here and there are no unresolved threads, this step is done — return to 4a.
+
 **Rate-limited review bots.** A review check reading "Review rate limited" (CodeRabbit and similar) is non-blocking: do not wait on it or treat it as a failure. Still run the thread fetch above and address any threads the bot posted before it was limited — a valid finding can land before the limit hits.
 
-**After addressing all threads:** if any code changes were made, stage, commit, and push them before looping back.
+**After addressing all feedback:** if any code changes were made, stage, commit, and push them before looping back.
 
 **Expect AI re-reviewers to re-review on every push.** Tools like CodeRabbit and CI-based reviewers (a `claude-review`/`robothanx`-style job) re-run on each new commit, and each pushed fix frequently surfaces NEW incremental findings — often 2nd-order effects of the fix you just made (e.g., adding a call inside a signal handler prompts the next review to flag that call's missing timeout). This is normal: expect 2-4 cycles to converge, and do not treat a fresh finding after an otherwise-clean round as the loop being stuck. The "stuck (same failure 3+ times)" guard in Step 4d applies to the SAME finding recurring after you tried to fix it — genuinely-new findings each round are progress, not churn.
 
 #### 4d: Loop back to 4a
 
-After pushing fixes or addressing comments, loop back to wait for CI again. Continue until CI is fully green and no unresolved comments remain.
+After pushing fixes or addressing comments, loop back to wait for CI again. Continue until CI is fully green and no review feedback is left unaddressed.
 
 **Important:** If you are stuck in a loop (same failure 3+ times), stop and report the situation to the user rather than retrying the same fix.
 
