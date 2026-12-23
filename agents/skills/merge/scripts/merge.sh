@@ -5,6 +5,9 @@ set -euo pipefail
 #
 # Usage: merge.sh [--skip-rebase] [--no-wait-checks] [--method <squash|merge|rebase>] [--squash|--merge|--rebase] [--keep-branch] "<title>" "<body>"
 #
+# Title and body are used for new PRs and squash or merge commits. Existing
+# PR metadata and rebased commit messages are preserved.
+#
 # Without an explicit method, merge.sh probes the repo's allowed methods and
 # tries them in preference order (squash → rebase → merge). Pass --method (or
 # the matching shorthand) to force a single method — useful when the user
@@ -169,8 +172,7 @@ ensure_pr() {
   if [[ -n "$existing" && "$existing" != "null" ]]; then
     PR_NUMBER=$(echo "$existing" | jq -r '.number')
     PR_URL=$(echo "$existing" | jq -r '.url')
-    info "Updating existing PR #${PR_NUMBER}..."
-    gh pr edit "$PR_NUMBER" --title "$title" --body "$body"
+    info "Using existing PR #${PR_NUMBER}..."
   else
     info "Creating PR against ${DEFAULT_BRANCH}..."
     PR_URL=$(gh pr create --base "$DEFAULT_BRANCH" --head "$BRANCH" --title "$title" --body "$body" 2>&1 | grep -o 'https://github.com/[^ ]*' | head -1)
