@@ -69,7 +69,7 @@ dots docker stop-all     # Stop all Docker containers
 
 `dots install agents` defaults Claude Code's `autoCompactEnabled` to `false` in `~/.claude/settings.json` only if the key is missing. Existing preferences are preserved, and manual `/compact` remains available.
 
-In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot, and **Command+Shift+Z** triggers Siri.
+In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot, and **Command+Shift+A** triggers Siri.
 
 ## Agent Skills
 
