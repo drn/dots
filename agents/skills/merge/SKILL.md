@@ -61,14 +61,16 @@ Caveat for manual checks: if you run a plain two-dot diff yourself (`git diff <b
 
 If git status shows uncommitted changes, stage and commit them with an appropriate message. Skip if working tree is clean.
 
-### Step 2: Analyze commits and craft PR metadata
+### Step 2: Analyze commits and draft the title and body
 
 Review all commits and the full diff since the branch diverged from the default branch. Determine:
 
-- **Title**: Concise imperative summary of what the branch accomplishes (not individual commits). Under 72 characters.
-- **Body**: Short description of the changes. Do NOT include Co-Authored-By — the script adds it.
+- Use a concise imperative title under 72 characters that summarizes what the branch accomplishes.
+- Write a short body describing the changes. The script appends the Co-Authored-By trailer.
 
 If there are no prior commits (only what was committed in step 1), base the summary on that commit.
+
+The script uses these arguments for a new PR and for the squash or merge commit message. An existing PR keeps its title and description, including an empty description. Rebase merges retain the original commit messages.
 
 ### Step 3: Run the merge script
 

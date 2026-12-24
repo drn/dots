@@ -149,6 +149,78 @@ test_method_long_flag_accepted() {
   assert_not_contains "$_CAPTURED" "unbound variable" "should not crash under set -u"
 }
 
+_run_merge_with_pr() {
+  local existing_pr="$1" method="$2"
+  _source_merge
+  BRANCH=feature/work
+  DEFAULT_BRANCH=main
+  REPO_SLUG=o/r
+  # Keep main's PR lookup, creation, and merge argument handling in play.
+  # shellcheck disable=SC2329
+  {
+    determine_target() { :; }
+    get_branch() { :; }
+    do_fetch() { :; }
+    detect_default_branch() { :; }
+    repair_remote_head() { :; }
+    check_commits() { :; }
+    do_push() { :; }
+    check_pr_state() { :; }
+    detect_allowed_methods() { ALLOWED_METHODS=(squash rebase merge); }
+    fetch_merge_commit() { :; }
+    update_local_master() { :; }
+    sync_dots() { :; }
+    print_summary() { :; }
+    gh() {
+      case "$1 $2" in
+        'pr list') printf '%s\n' "$existing_pr" ;;
+        'pr create')
+          printf 'gh <%s>\n' "$@" >&3
+          printf '%s\n' 'https://github.com/o/r/pull/24'
+          ;;
+        'pr merge') printf 'gh <%s>\n' "$@" ;;
+        *)
+          printf 'Unexpected gh command: %s\n' "$*" >&3
+          return 1
+          ;;
+      esac
+    }
+  }
+  main --skip-rebase --no-wait-checks --method "$method" "Land feature" "Describe changes" 3>&1
+}
+
+test_merge_preserves_existing_pr_metadata() {
+  _source_merge
+  local method description existing_pr merge_args expected
+  for method in squash merge rebase; do
+    for description in 'Screenshots and review notes' ''; do
+      existing_pr=$(jq -cn --arg body "$description" \
+        '{number: 23, url: "https://github.com/o/r/pull/23", title: "Reviewed title", body: $body}')
+      capture _run_merge_with_pr "$existing_pr" "$method"
+      assert_eq "$_CAPTURED_EXIT" "0" "$method should merge the existing PR"
+      assert_not_contains "$_CAPTURED" "Unexpected gh command:" "$method should preserve PR metadata"
+      assert_not_contains "$_CAPTURED" "gh <create>" "$method should reuse the existing PR"
+      merge_args=$(sed -n '/^gh <merge>$/,$p' <<<"$_CAPTURED")
+      expected=$(printf 'gh <%s>\n' merge 23 --repo o/r "--$method")
+      if [[ "$method" != rebase ]]; then
+        expected+=$'\n'$(printf 'gh <%s>\n' --subject 'Land feature' --body "$(printf 'Describe changes\n\n%s' "$COAUTHOR")")
+      fi
+      assert_eq "$merge_args" "$expected" "$method should pass the expected merge arguments"
+    done
+  done
+}
+
+test_merge_creates_pr_with_supplied_metadata() {
+  _source_merge
+  capture _run_merge_with_pr null rebase
+  assert_eq "$_CAPTURED_EXIT" "0" "should merge the newly created PR"
+  local expected
+  expected=$(printf 'gh <%s>\n' pr create --base main --head feature/work \
+    --title 'Land feature' --body "$(printf 'Describe changes\n\n%s' "$COAUTHOR")")
+  assert_contains "$_CAPTURED" "$expected" "should create the PR with the supplied title and body"
+  assert_contains "$_CAPTURED" "$(printf 'gh <%s>\n' merge 24 --repo o/r --rebase)" "should merge the new PR"
+}
+
 _run_explicit_squash() {
   local check_counts="$1"
   _source_merge
