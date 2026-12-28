@@ -10,6 +10,7 @@ Put visual proof on a PR without adding media files to its diff. Done means the 
 ## Step 1: Capture with safe data
 
 - Use fake data. Never capture real customer data, tokens or internal hosts.
+- For a before/after comparison, make the media with the `before-after-gif` skill, then continue at Step 2.
 - Stills are PNG. Recordings are H.264 MP4, plus an optional GIF for inline playback.
 - With Playwright, set recordVideo on browser.newContext and close the context to flush the file. Log in from a separate unrecorded context and pass its storageState to the recorded one.
 

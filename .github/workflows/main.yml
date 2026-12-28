@@ -79,6 +79,11 @@ jobs:
       - name: Hammerspoon Tests
         run: luajit hammerspoon/test.lua
 
+      - name: Install media test tools
+        run: |
+          brew install ffmpeg
+          python3 -m pip install --break-system-packages pillow
+
       - name: Skill Lint
         run: .github/lint-skills.sh
 
