@@ -10,12 +10,12 @@ The `before-after-gif` skill SHALL record both versions with the same script, vi
 - **WHEN** the before and after builds are recorded
 - **THEN** one script produces both videos
 
-### Requirement: The fix is restored
-When the skill reverts source to build the before version, it SHALL restore the change and rebuild, without discarding other work.
+### Requirement: The work tree is not modified
+The skill SHALL build the before version in a separate git worktree and SHALL NOT revert, stash or reset the user's tree.
 
-#### Scenario: Before build done
-- **WHEN** the before recording finishes or fails
-- **THEN** the source matches its state before the revert
+#### Scenario: Uncommitted work present
+- **WHEN** the before version is recorded
+- **THEN** the current tree and its uncommitted changes are unchanged
 
 ### Requirement: Labelled composition
 The compose script SHALL write an MP4 and a looping GIF with "Before" and "After" labels, side by side for portrait inputs and stacked for landscape inputs, with a layout override.

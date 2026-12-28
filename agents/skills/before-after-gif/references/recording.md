@@ -2,6 +2,8 @@
 
 A phone-sized capture. For desktop, replace the device with a `viewport` and use `click()`.
 
+Save it as `record.mjs` in an ignored directory inside the project: `import` resolves `playwright` from the script's own location. For the before side, run the same file against the base app's URL.
+
 ```js
 import { chromium, devices } from 'playwright';
 
@@ -12,6 +14,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({
   ...phone,
   storageState: process.env.STORAGE_STATE,
+  serviceWorkers: 'block',
   recordVideo: { dir: outDir, size: phone.viewport },
 });
 
@@ -27,7 +30,9 @@ await context.addInitScript(() => {
 });
 
 const page = await context.newPage();
-await page.route('**/api/items', (route) => route.fulfill({ json: [{ id: 1, name: 'Sample item' }] }));
+// The route registered last wins: block the whole API, then stub what the flow needs.
+await page.route('**/api/**', (route) => route.abort());
+await page.route(/\/api\/items(\?|$)/, (route) => route.fulfill({ json: [{ id: 1, name: 'Sample item' }] }));
 await page.goto(url);
 await page.waitForTimeout(1500);
 await page.getByText('Sample item').tap();
@@ -38,6 +43,6 @@ await browser.close();
 ```
 
 - Log in from a separate, unrecorded context, save `context.storageState({ path })` and pass the path as `STORAGE_STATE`. The file holds session credentials: keep it outside the repository and delete it afterwards.
-- Stub every API call that could return real data.
+- Adjust the block pattern to cover every host and path that serves real data, and confirm no unstubbed request gets through.
 - Pace actions: about 1.5 s before the first, 1.2 to 2 s after each tap. Scroll smoothly.
 - Use a fresh `outDir` per side and rename each video to `before.webm` or `after.webm`.

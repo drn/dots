@@ -5,7 +5,7 @@ description: Record a UI before and after a change and compose a labelled side-b
 
 # Before/After GIF
 
-Done means a GIF and MP4 that show the difference, checked frame by frame, with the work tree as it was.
+Done means a GIF and MP4 that show the difference, checked for the difference and for sensitive content, with the work tree untouched.
 
 Already have both videos? Go to Step 3.
 
@@ -13,32 +13,29 @@ Already have both videos? Go to Step 3.
 
 Run the same script for both sides so timing and taps match. Use fake data only. See [references/recording.md](references/recording.md) for a Playwright template.
 
-Keep the script, videos and patch outside the repository or in an ignored directory.
+Keep videos and sheets in a scratch directory outside the repository (`OUT` below).
 
 ## Step 2: Record before and after
 
-Record the current (fixed) build first. Then revert only the source directory, rebuild and record again:
+Build "before" in a separate worktree so the current tree, including uncommitted work, is never touched. Set `BASE_BRANCH` to the branch the change will merge into:
 
 ```bash
-git diff --binary BASE -- SRC_DIR > /path/outside/repo/fix.patch
-git apply -R --check /path/outside/repo/fix.patch
-git apply -R /path/outside/repo/fix.patch
-# rebuild, record the before video
-git apply /path/outside/repo/fix.patch
+OUT=$(mktemp -d)
+git worktree add --detach "$OUT/base" "$(git merge-base HEAD BASE_BRANCH)"
 ```
 
-- Restore as soon as the recording ends, including when the build or recording fails.
-- Confirm that `git status` and `git diff` match what they were before, then rebuild.
-- Files that are untracked are not in the patch and stay in the before build. Check that this does not spoil the comparison.
-- Do not use `git stash`, `git checkout --` or `git reset` to revert.
+1. In `$OUT/base`, install dependencies, copy any ignored config the app needs (such as `.env`) and start the app. Use a different port if both run at once.
+2. Record it and save the video as `$OUT/before.webm`.
+3. Start the app from the current tree, record it with the same script and save `$OUT/after.webm`.
+4. Stop both apps, then run `git worktree remove --force "$OUT/base"`. Only ever force-remove the worktree created here.
 
 ## Step 3: Compose
 
 ```bash
-python3 ~/.claude/skills/before-after-gif/scripts/compose.py before.webm after.webm --out before-after --trim 0.8
+python3 ~/.claude/skills/before-after-gif/scripts/compose.py "$OUT/before.webm" "$OUT/after.webm" --out "$OUT/before-after" --trim 0.8
 ```
 
-Writes `before-after.mp4` and `before-after.gif`. Needs ffmpeg and Pillow.
+Writes `before-after.mp4` and `before-after.gif` to `$OUT`. Needs ffmpeg and Pillow 10.1 or later.
 
 | Option | Use |
 |---|---|
@@ -52,10 +49,10 @@ The first video sets the panel size. The shorter video holds its last frame.
 ## Step 4: Verify
 
 ```bash
-ffmpeg -y -i before-after.mp4 -vf "fps=8/10,scale=420:-1,tile=4x3" -frames:v 1 sheet.png
+ffmpeg -y -i "$OUT/before-after.mp4" -vf "fps=2,scale=420:-1,tile=4x3" "$OUT/sheet-%02d.png"
 ```
 
-Open `sheet.png` (about the first 15 seconds). Confirm the difference is visible, both sides are in step and nothing sensitive appears.
+Open every sheet (each covers 6 seconds). Confirm the difference is visible, both sides are in step and nothing sensitive appears.
 
 ## Step 5: Publish
 
