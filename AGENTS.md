@@ -215,6 +215,7 @@ When the user's message matches a phrase below, read and follow the correspondin
 | "loop", "poll", "recurring", "every N minutes", "babysit", "monitor periodically", "run on interval" | `agents/skills/loop/SKILL.md` |
 | "compare PRs", "combine PRs", "combine these PRs", "cherry-pick between PRs", "competing implementations", "competing PRs" | `agents/skills/combine-prs/SKILL.md` |
 | "open a PR", "address review comments", "address review feedback", "fix CI failures on the PR", "wait for CI", "address PR comments" | `agents/skills/pr/SKILL.md` |
+| "add screenshot to PR", "attach recording to PR", "upload PR evidence", "before and after video" | `agents/skills/pr-evidence/SKILL.md` |
 | "audit pending commits", "check deploy risk", "review what's shipping", "audit deploy risk", "deploy audit" | `agents/skills/deploy-audit/SKILL.md` |
 | "validate a deploy", "check post-deploy health", "confirm production rollout is healthy", "deploy validate", "post-deploy check" | `agents/skills/deploy-validate/SKILL.md` |
 | "just address comments", "only address comments", "resolve review threads", "reply to PR comments", "clear bot comments", "address comments without re-running CI" | `agents/skills/address-comments/SKILL.md` |
