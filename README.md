@@ -73,12 +73,13 @@ In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot, and **
 
 ## Agent Skills
 
-Dots includes 70 reusable slash-command skills for AI coding agents, following the [Agent Skills](https://agentskills.io) open standard. Each skill lives in `agents/skills/<name>/SKILL.md` and is available as `/<name>` in Claude Code after running `dots install agents`.
+Dots includes 71 reusable slash-command skills for AI coding agents, following the [Agent Skills](https://agentskills.io) open standard. Each skill lives in `agents/skills/<name>/SKILL.md` and is available as `/<name>` in Claude Code after running `dots install agents`.
 
 | Skill | Description |
 |-------|-------------|
 | `/test` | Intelligent test runner that targets changed code and identifies coverage gaps |
 | `/pr` | Open a PR, wait for CI, fix failures, address review comments |
+| `/pr-evidence` | Add screenshots and recordings to a PR, using an evidence-only branch when direct upload is unavailable |
 | `/address-comments` | Triage unresolved review threads, top-level comments, and review summaries on a PR — reply with rationale, fix if warranted, and resolve threads |
 | `/review` | Review current branch changes with an agent-selected model supported by the active harness; report self-review if delegation is unavailable |
 | `/deploy` | Deploy master to production with version tags |
@@ -227,7 +228,7 @@ the system default input only.
 ├── pi/                        # Pi models and repo-managed extensions
 │
 ├── agents/                    # Agent configuration
-│   ├── skills/                # 70 reusable skills (SKILL.md per skill)
+│   ├── skills/                # 71 reusable skills (SKILL.md per skill)
 │   └── custom/                # 3 custom agent types (.md per agent)
 │       └── tests/             # Skill test suite
 │
