@@ -103,7 +103,7 @@ Report the PR URL, the evidence branch and commit, and anything not verified.
 | Cannot read repo from remote (SSH host alias) | Pass --repo OWNER/REPO, matching the push destination. |
 | Link returns 404 on a public repo | Check the full 40-character SHA, the exact file name and that the branch still exists. |
 | Image broken in a private repo | Switch to the blob URL with ?raw=true. If it is still broken, link the file instead of embedding it, or ask the user to drag the file into the PR in a browser. |
-| gh pr edit fails | Use gh api -X PATCH repos/OWNER/REPO/pulls/NUMBER -F body=@body.md |
+| gh pr edit fails | Use gh api -X PATCH repos/OWNER/REPO/pulls/NUMBER -f body="$(cat body.md)" |
 | Browser upload unavailable and no safe destination | Give the user the local file paths to attach by hand. Do not use outside file hosts. |
 
 If the same step fails twice, stop and report it.
