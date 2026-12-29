@@ -75,7 +75,7 @@ end
 
 -- Siri
 
-hs.hotkey.bind({ 'cmd', 'shift' }, 'a', function()
+hs.hotkey.bind({ 'cmd', 'shift' }, '\\', function()
   hs.execute('open -a Siri')
 end)
 
