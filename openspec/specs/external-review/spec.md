@@ -22,7 +22,8 @@ reviewer and a Codex caller SHALL get a Claude reviewer. Antigravity and all oth
 
 ### Requirement: Findings return to the caller
 The reviewer SHALL review the given PR without modifying it, posting to it, or executing its
-code, and SHALL send its findings to the calling task by Argus task message.
+code, SHALL NOT write the PR's files into a worktree, and SHALL send its findings to the calling
+task by Argus task message.
 
 #### Scenario: Review finishes
 - **WHEN** the reviewer completes its review
