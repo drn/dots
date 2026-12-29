@@ -73,7 +73,7 @@ In Hammerspoon, **Command+Option+Shift+Enter** opens or focuses Grok Bot, and **
 
 ## Agent Skills
 
-Dots includes 72 reusable slash-command skills for AI coding agents, following the [Agent Skills](https://agentskills.io) open standard. Each skill lives in `agents/skills/<name>/SKILL.md` and is available as `/<name>` in Claude Code after running `dots install agents`.
+Dots includes 73 reusable slash-command skills for AI coding agents, following the [Agent Skills](https://agentskills.io) open standard. Each skill lives in `agents/skills/<name>/SKILL.md` and is available as `/<name>` in Claude Code after running `dots install agents`.
 
 | Skill | Description |
 |-------|-------------|
@@ -119,6 +119,7 @@ Dots includes 72 reusable slash-command skills for AI coding agents, following t
 | `/markdown-preview` | Render a Markdown file to GitHub-flavored HTML via `gh api /markdown` and open a styled local preview (light + dark) |
 | `/improve` | Improve skills, capture context and knowledge |
 | `/batch-pr-review` | Review a batch or stack of PRs, describe every change, verify findings, and build a private review artifact |
+| `/external-review` | Have a separate Argus task on a different model review a PR and report back (Claude → Codex, Codex → Claude, or a chosen model) |
 | `/rereview` | Re-review with independent reviewers using models and delegation available in the active harness |
 | `/rereview-loop` | Run `/rereview`, fix findings, and repeat until a complete panel meets the selected severity threshold |
 | `/devils-advocate` | Contrarian review perspective |
@@ -229,7 +230,7 @@ the system default input only.
 ├── pi/                        # Pi models and repo-managed extensions
 │
 ├── agents/                    # Agent configuration
-│   ├── skills/                # 72 reusable skills (SKILL.md per skill)
+│   ├── skills/                # 73 reusable skills (SKILL.md per skill)
 │   └── custom/                # 3 custom agent types (.md per agent)
 │       └── tests/             # Skill test suite
 │
