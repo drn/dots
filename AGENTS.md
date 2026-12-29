@@ -61,7 +61,8 @@ altered convention or invariant — gets a change folder first:
    and move the change folder to `openspec/changes/archive/<YYYY-MM-DD>-<name>/`) and commit the
    result on the change branch. Squash-merge applies the work immediately, so the base-spec update
    must land atomically with the PR — do NOT leave archiving as a separate post-merge step (that
-   strands the base specs behind shipped code).
+   strands the base specs behind shipped code). When archiving creates a new capability spec, replace its `TBD`
+   Purpose line.
 
 Skip the change folder only for genuinely non-behavioral work: docs, comments, formatting,
 test-only edits, mechanical refactors, non-breaking dependency bumps, config changes. When unsure,
@@ -206,6 +207,7 @@ When the user's message matches a phrase below, read and follow the correspondin
 | "prioritize", "RICE score", "backlog grooming", "sprint planning", "rank items" | `agents/skills/prioritize/SKILL.md` |
 | "swarm", "parallel agents", "agent team in conductor", "multi-agent", "spawn agents" | `agents/skills/swarm/SKILL.md` |
 | "orchestrate", "fable workflow", "dynamic workflow", "tiered workflow", "model-tiered build", "plan on fable implement with sonnet and opus" | `agents/skills/orchestrate/SKILL.md` |
+| "external review", "cross-model review", "have codex review this PR", "have claude review this PR", "second opinion from another model" | `agents/skills/external-review/SKILL.md` |
 | "skill gap analysis", "missing skills", "missing agents", "equip project", "bootstrap skills from spec", "what skills do I need" | `agents/skills/equip/SKILL.md` |
 | "write a plan", "implementation plan", "plan from PRD", "plan from spike", "break down this spec", "planning" | `agents/skills/plan/SKILL.md` |
 | "slack", "channel history", "slack search", "slack messages", "find channel", "find user slack", any `#channel-name` reference (e.g. `#app-reviews`, `#rnd-leadership`, `#general`) | `agents/skills/slack/SKILL.md` |
